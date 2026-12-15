@@ -182,8 +182,8 @@ export class CredentialIssuerMetadataService {
   }
 
   /**
-   * Whether this credential type is cryptographically bound to a holder key, and therefore cannot be
-   * delivered without a wallet (ADR-110, EUD-168).
+   * Whether this credential type is cryptographically bound to a holder key (ADR-110, EUD-168): its
+   * key comes from the wallet's proof, or with `direct` from the request (EUD-254 AD-8, AD-9).
    *
    * Answered from the published metadata rather than from a local table, so the form and the issuer
    * reach the same conclusion from the same field with no extra contract between them. An unknown

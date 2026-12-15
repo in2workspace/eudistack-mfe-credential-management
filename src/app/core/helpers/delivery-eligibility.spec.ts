@@ -1,6 +1,5 @@
-import { requiresHolderBinding, resolveOfferableDeliveryOptions } from './delivery-eligibility';
+import { requiresHolderBinding } from './delivery-eligibility';
 import { CredentialConfigurationDto } from '../models/dto/credential-issuer-metadata.dto';
-import { DeliveryModeOption } from '../models/entity/lear-credential-issuance';
 
 describe('delivery-eligibility', () => {
 
@@ -10,18 +9,6 @@ describe('delivery-eligibility', () => {
   };
 
   const unbound: CredentialConfigurationDto = { format: 'jwt_vc_json' };
-
-  // WALLET_DELIVERY_MODE_OPTIONS as used by the two degraded-catalogue states (EUD-233 AD-9); a
-  // caller only ever passes this or a superset that includes 'direct' explicitly, never a bespoke one.
-  const walletOnlyCatalogue: DeliveryModeOption[] = [
-    { value: 'email', labelKey: 'credentialIssuance.delivery.email' },
-    { value: 'ui', labelKey: 'credentialIssuance.delivery.qrCode' },
-  ];
-
-  const catalogueWithDirect: DeliveryModeOption[] = [
-    ...walletOnlyCatalogue,
-    { value: 'direct', labelKey: 'credentialIssuance.delivery.direct' },
-  ];
 
   describe('requiresHolderBinding', () => {
 
@@ -52,41 +39,6 @@ describe('delivery-eligibility', () => {
       } as CredentialConfigurationDto;
 
       expect(requiresHolderBinding(misleading)).toBe(false);
-    });
-  });
-
-  describe('resolveOfferableDeliveryOptions', () => {
-
-    it('offers every mode for an unbound type', () => {
-      expect(resolveOfferableDeliveryOptions(unbound, catalogueWithDirect))
-        .toEqual(catalogueWithDirect);
-    });
-
-    it('withholds direct delivery for a bound type', () => {
-      const offered = resolveOfferableDeliveryOptions(bound, catalogueWithDirect);
-
-      expect(offered.map(o => o.value)).toEqual(['email', 'ui']);
-    });
-
-    it('leaves the wallet modes untouched for a bound type', () => {
-      // email and ui never require narrowing: they carry a wallet, and therefore a key proof.
-      expect(resolveOfferableDeliveryOptions(bound, walletOnlyCatalogue))
-        .toEqual(walletOnlyCatalogue);
-    });
-
-    it('returns the catalogue untouched for an unknown configuration', () => {
-      // An unresolved configuration is not evidence that a mode is forbidden, and issuance validates
-      // the same rule server-side anyway.
-      expect(resolveOfferableDeliveryOptions(undefined, catalogueWithDirect))
-        .toEqual(catalogueWithDirect);
-    });
-
-    it('does not mutate the catalogue it is given', () => {
-      const original = [...catalogueWithDirect];
-
-      resolveOfferableDeliveryOptions(bound, catalogueWithDirect);
-
-      expect(catalogueWithDirect).toEqual(original);
     });
   });
 });

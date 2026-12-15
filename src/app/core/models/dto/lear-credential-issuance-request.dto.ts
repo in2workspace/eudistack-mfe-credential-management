@@ -11,10 +11,10 @@ export interface IssuanceLEARCredentialRequestDto {
     email: string;
     grant_type: IssuanceGrantType;
     /**
-     * The holder's public key, for the credential types whose schema declares no
-     * `proof_types_supported` yet still bind to a holder key (EUD-168 AD-8). No wallet key proof
-     * will ever arrive for those, so the request is the only source of one — in every delivery mode,
-     * not just `direct`. Omitted for every other type, where the Issuer ignores it.
+     * The holder's public key, only with `direct` delivery of a type bound to its holder: with no
+     * wallet, the request is the only source of the key (EUD-254 AD-8, step 12). The form sends it for
+     * the machine types only (EUD-406). With `ui` or `email` it is omitted: the wallet proves its own
+     * key, and the Issuer answers a `holder_key` with 400 `invalid_holder_key`.
      *
      * The JWK itself, not wrapped in `{ "jwk": … }`: the Issuer answers the envelope with 400
      * `invalid_holder_key` (EUD-254 `design.md` AD-7, EUD-268).
@@ -47,7 +47,8 @@ export interface IssuanceLEARCredentialMachinePayload {
         country: string,
     },
     mandatee: {
-        id: string, //did-key
+        /** did:key of the holder key, only with `direct`; otherwise the Issuer writes it from the wallet's proof (EUD-406). */
+        id?: string,
         domain: string,
         ipAddress: string
     },

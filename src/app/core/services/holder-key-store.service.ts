@@ -14,8 +14,8 @@ export interface HolderPublicKeyEntry {
 }
 
 /**
- * Carries the public half of the holder key from its generation to the issuance request
- * (EUD-168 AD-8).
+ * Carries the public half of the holder key from its generation to the issuance request of a
+ * machine delivered direct (EUD-254 AD-8, EUD-406).
  *
  * Written by `IssuanceHolderKeyService.generateForSubmission()` (EUD-233 AD-6) -- once per
  * submission attempt, invisibly, inside the submit command -- and read by
