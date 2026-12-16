@@ -51,6 +51,9 @@ docker run -d \
   in2workspace/issuer-ui:v1.0.0
 ```
 
+#### Texts
+The texts are `src/assets/i18n/{lang}.json`. Before every build, test run and `npm start`, `npm run i18n:generate` writes a hash of them to `src/app/core/i18n/generated/i18n-version.ts` (not committed), and the portal asks for `assets/i18n/{lang}.json?v=<hash>`: after a deployment with other texts the browser asks for them again (EUD-409). The deployment uploads `assets/i18n/` with `Cache-Control: no-cache`.
+
 ### Issuer API
 The Server application of the Credential Issuer. Refer to the [Issuer API Documentation](https://github.com/in2workspace/issuer-api) for more information on configuration variables.
 

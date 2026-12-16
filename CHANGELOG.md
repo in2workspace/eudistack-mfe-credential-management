@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.15.1] - 2026-12-16
+
+### Fixed
+
+- **EUD-409 — after a deployment the portal no longer shows translation keys**: the browser kept `assets/i18n/{lang}.json` for a year, so a person who had already opened the portal could get the new screens (credentials, audit) with the old texts and see their keys. The texts are now asked for as `assets/i18n/{lang}.json?v=<id>`, where `<id>` is a hash of `src/assets/i18n/*.json` that `npm run i18n:generate` writes before every build, test run and `npm start` (not committed); a text file that is not valid JSON stops the build. The files keep their path. The deployment workflows use the `eudistack-devops-workflows` revision that uploads the texts with `Cache-Control: no-cache` and publishes `index.html` after the CloudFront invalidation; the PRO fallback asks for `release_workflow_sha`, the central release workflow revision the release run used.
+
 ## [3.15.0] - 2026-12-09
 
 ### Added

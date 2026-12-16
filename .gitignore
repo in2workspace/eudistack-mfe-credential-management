@@ -48,3 +48,6 @@ node_modules
 
 # Claude Code agent memory (local, not project source)
 .claude/agent-memory/
+
+# Build identifier of the texts, written at build time (npm run i18n:generate)
+/src/app/core/i18n/generated/
