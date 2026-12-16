@@ -66,11 +66,10 @@ describe.each(LANGUAGES)('audit translations (%s)', language => {
   });
 
   // The type filter is the dropdown of the organization filter of the credential list, so its own texts too.
-  it('has the texts of the type filter, its dropdown and its empty state', () => {
+  it('has the texts of the type filter and its dropdown', () => {
     [
       'audit.filters.types',
       'audit.filters.searchTypes',
-      'audit.emptyInLoaded',
       'filters.selectAnOption',
       'filters.clearFilter',
       'filters.labelWithCount',
@@ -78,6 +77,11 @@ describe.each(LANGUAGES)('audit translations (%s)', language => {
       'filters.confirm',
       'filters.noOptions',
     ].forEach(key => expect(texts[key]).toBeTruthy());
+  });
+
+  // PRD §5: the API resolves the types, so there is no notice about the events loaded any more.
+  it('has no notice of types missing from the events loaded', () => {
+    expect(texts['audit.emptyInLoaded']).toBeUndefined();
   });
 
   // FR-12: how many events are loaded, and whether there are more.

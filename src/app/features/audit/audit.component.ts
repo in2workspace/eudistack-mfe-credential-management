@@ -1,5 +1,4 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -12,6 +11,7 @@ import { AuthService } from 'src/app/core/services/auth.service';
 import { FilterDropdownComponent } from 'src/app/shared/components/filter-dropdown/filter-dropdown.component';
 import { LocalizedDatePipe } from 'src/app/shared/pipes/localized-date.pipe';
 import { SkeletonLoaderComponent } from 'src/app/shared/components/skeleton-loader/skeleton-loader.component';
+import { AUDIT_EVENT_TYPES } from './constants/audit-catalogue.constants';
 import { AuditErrorMessage, toAuditErrorMessage } from './helpers/audit-error.helpers';
 import {
   actorKindKey, actorLabel, eventTypeKey, reasonKey, resourceLabel, resultKey
@@ -24,19 +24,17 @@ import { AuditActor, AuditEvent, AuditQuery, hasFilters } from './models/audit-e
 import { AUDIT_ACTOR_ID_MAX_LENGTH, AuditEventsService } from './services/audit-events.service';
 
 /**
- * Query of the tenant's audit (PRD EUD-331 0.3, design 1.0): the events of the last 30 days, newest first,
- * with another period and the actor to choose, and the next page while the API reports more.
+ * Query of the tenant's audit (PRD EUD-331 1.1.0, design 1.1): the events of the last 30 days, newest first,
+ * with another period, the actor and the event types to choose, and the next page while the API reports more.
  *
- * It decides nothing about scope, limits or volume: the audit API does, and its errors are shown here (the error
- * interceptor stays out of `/audit`). The only thing it filters itself is the event type, over the events loaded
- * so far, like the organization filter of the credential list (Tech Lead, 2026-12-09). Access is
- * `auditAccessGuard`'s.
+ * It decides nothing about scope, limits or volume and filters nothing itself: the audit API does, and its errors
+ * are shown here (the error interceptor stays out of `/audit`). Access is `auditAccessGuard`'s.
  */
 @Component({
   selector: 'app-audit',
   imports: [
-    FilterDropdownComponent, LocalizedDatePipe, MatAnchor, MatButton, MatIcon, MatIconButton, NgTemplateOutlet,
-    RouterLink, SkeletonLoaderComponent, TranslatePipe
+    FilterDropdownComponent, LocalizedDatePipe, MatAnchor, MatButton, MatIcon, MatIconButton, RouterLink,
+    SkeletonLoaderComponent, TranslatePipe
   ],
   templateUrl: './audit.component.html',
   styleUrl: './audit.component.scss'
@@ -45,8 +43,8 @@ export class AuditComponent implements OnInit {
   protected readonly fromDate = signal('');
   protected readonly toDate = signal('');
   /**
-   * Event types chosen in the filter, applied in the browser over the events loaded so far: they are not sent to
-   * the API, and they stay chosen for the next page and the next query.
+   * Event types chosen in the filter. «Confirmar» applies them at once (design AD-3); while the period is not valid
+   * they wait, chosen, for the next query.
    */
   protected readonly selectedTypes = signal<string[]>([]);
   /** Actor identifier as typed; applied with «Consultar», trimmed (design AD-4). */
@@ -56,38 +54,32 @@ export class AuditComponent implements OnInit {
    * very query and not with what the controls hold now (design AD-3).
    */
   protected readonly activeQuery = signal<AuditQuery | null>(null);
-  /** The events loaded so far, every page of the active query. */
+  /** The events loaded so far, every page of the active query, all shown: the API has filtered them. */
   protected readonly events = signal<AuditEvent[]>([]);
-  /** The events shown: the loaded ones of the chosen types. */
-  protected readonly rows = computed(() => {
-    const types = this.selectedTypes();
-    return types.length ? this.events().filter(event => types.includes(event.event_type)) : this.events();
-  });
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<AuditErrorMessage | null>(null);
   /** A query has finished at least once: before that there is nothing to call empty. */
   protected readonly searched = signal(false);
-  /** The active query has an actor: when the API finds nothing, the empty state is the filters' (FR-09, EC-06). */
+  /**
+   * The active query has an actor or event types: when the API finds nothing, the empty state is the filters'
+   * (FR-09). It depends on the active query, not on what the controls hold.
+   */
   protected readonly filtered = computed(() => {
     const query = this.activeQuery();
     return !!query && hasFilters(query);
   });
   /**
-   * The types of the events loaded so far, and the chosen ones even if no loaded event has them, by their
-   * translated name, in alphabetical order (like the organization filter of the credential list).
+   * Every event type of the catalogue, by its translated name, in the alphabetical order of the portal's language,
+   * whatever the events loaded (design AD-1): a type only present in pages not loaded can be chosen too.
    */
   protected readonly typeOptions = computed<FilterOption[]>(() => {
     this.texts();
-    const types = new Set([...this.events().map(event => event.event_type), ...this.selectedTypes()]);
-    return [...types]
+    const language = this.translate.currentLang || this.translate.defaultLang;
+    return AUDIT_EVENT_TYPES
       .map(type => ({ value: type, label: this.translate.instant(eventTypeKey(type)) as string }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort((a, b) => a.label.localeCompare(b.label, language));
   });
-  /** The chosen types hide every event loaded, but the API has more pages: «Cargar más» may find them. */
-  protected readonly emptyInLoaded = computed(() =>
-    this.events().length > 0 && this.rows().length === 0 && !!this.nextCursor()
-  );
 
   protected readonly maxPeriodDays = AUDIT_MAX_PERIOD_DAYS;
   protected readonly actorIdMaxLength = AUDIT_ACTOR_ID_MAX_LENGTH;
@@ -143,23 +135,26 @@ export class AuditComponent implements OnInit {
     (field === 'from' ? this.fromDate : this.toDate).set(value);
   }
 
+  /**
+   * «Confirmar» or clearing the chip of the type filter: queries at once with the period, the actor and the types on
+   * screen, like «Consultar» (design AD-3), also when nothing changed (D2). It is not held back by a request on its
+   * way: the latest query wins and the earlier answer is dropped (D1). With an invalid period it does not query: the
+   * types stay chosen for the next query and the period warning is already on screen.
+   */
   protected onTypesChange(types: string[]): void {
     this.selectedTypes.set(types);
+    this.loadScreenQuery();
   }
 
   protected onActorInput(event: Event): void {
     this.actorInput.set((event.target as HTMLInputElement).value);
   }
 
-  /** Period and actor of the controls, together, in one request (design AD-3). */
+  /** Period, actor and types of the controls, together, in one request (design AD-3). */
   protected consult(): void {
-    const now = new Date();
-    const period = periodFromDates(this.fromDate(), this.toDate(), now);
-    if (!period || validateAuditPeriod(period, now) || this.loading()) {
-      return;
+    if (!this.loading()) {
+      this.loadScreenQuery();
     }
-    const actorId = this.actorInput().trim() || undefined;
-    void this.load({ period, actorId }, { from: this.fromDate(), to: this.toDate() });
   }
 
   /**
@@ -182,19 +177,13 @@ export class AuditComponent implements OnInit {
     this.relaunch({ ...query, actorId: actor.id });
   }
 
-  /**
-   * «Quitar filtros» of the empty state (FR-09): no type chosen and, when the active query has an actor, the active
-   * period without it, at once.
-   */
+  /** «Quitar filtros» of the empty state (FR-09): the active period without actor nor types, at once. */
   protected clearFilters(): void {
     const query = this.activeQuery();
     if (!query || this.loading()) {
       return;
     }
-    this.selectedTypes.set([]);
-    if (query.actorId) {
-      this.relaunch({ period: query.period });
-    }
+    this.relaunch({ period: query.period });
   }
 
   protected changePeriod(): void {
@@ -238,7 +227,21 @@ export class AuditComponent implements OnInit {
     this.fromDate.set(this.activeDates.from);
     this.toDate.set(this.activeDates.to);
     this.actorInput.set(query.actorId ?? '');
+    this.selectedTypes.set([...(query.eventTypes ?? [])]);
     void this.load(query, this.activeDates);
+  }
+
+  /** The query the controls hold, as the first page of a new listing; nothing while the period is not valid. */
+  private loadScreenQuery(): void {
+    const now = new Date();
+    const period = periodFromDates(this.fromDate(), this.toDate(), now);
+    if (!period || validateAuditPeriod(period, now)) {
+      return;
+    }
+    const actorId = this.actorInput().trim() || undefined;
+    const types = this.selectedTypes();
+    const eventTypes = types.length ? [...types] : undefined;
+    void this.load({ period, actorId, eventTypes }, { from: this.fromDate(), to: this.toDate() });
   }
 
   /** First page of a query, which becomes the active one. */

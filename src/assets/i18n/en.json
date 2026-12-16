@@ -745,7 +745,6 @@
     "resultsCount": "{{count}} events",
     "resultsCountMore": "{{count}}+ events",
     "emptyFiltered": "There are no events that match the filters in this period.",
-    "emptyInLoaded": "No events of those types in what is loaded. Press “Show more results” to keep looking.",
     "clearFilters": "Clear filters",
     "footer": "Your queries are recorded.",
     "period": {

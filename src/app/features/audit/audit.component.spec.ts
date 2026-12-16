@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, of, Subject, switchMap, throwError, timer } from 'rxjs';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { AuditComponent } from './audit.component';
+import { AUDIT_EVENT_TYPES } from './constants/audit-catalogue.constants';
 import { toDateInputValue } from './helpers/audit-period.helpers';
 import { AuditEvent, AuditEventsPage, AuditQuery } from './models/audit-event.model';
 import { AuditEventsService } from './services/audit-events.service';
@@ -478,10 +479,10 @@ describe('AuditComponent', () => {
     });
   });
 
-  // prd FR-11 and AC-12, ac AC-02: one or several types, like the organization filter of the credential list
-  // (Tech Lead, 2026-12-09): only the types of the events loaded, with a search box, applied in the browser on
-  // «Confirmar».
+  // prd FR-11, AC-12 and §5, ac AC-01 to AC-13: one or several types of the whole catalogue, in the dropdown of the
+  // organization filter of the credential list, resolved by the API (design AD-1, AD-3).
   describe('the event type filter', () => {
+    type TypeFilter = { onTypesChange(chosen: string[]): void };
     const openTypes = async (): Promise<void> => {
       (element().querySelector('#audit-types .filter-dropdown-trigger') as HTMLButtonElement).click();
       await settle();
@@ -494,150 +495,320 @@ describe('AuditComponent', () => {
       input.dispatchEvent(new Event('input'));
       await settle();
     };
+    const confirmTypes = async (): Promise<void> => {
+      (document.querySelector('.filter-dropdown-footer [color="primary"]') as HTMLButtonElement).click();
+      await settle();
+    };
     const chooseTypes = async (...types: string[]): Promise<void> => {
       await openTypes();
       const checkboxes = Array.from(document.querySelectorAll('.filter-dropdown-option'));
       types.forEach(type => (checkboxes
         .find(option => option.textContent!.trim() === `audit.eventType.${type}`)!
         .querySelector('input[type="checkbox"]') as HTMLInputElement).click());
-      (document.querySelector('.filter-dropdown-footer [color="primary"]') as HTMLButtonElement).click();
+      await confirmTypes();
+    };
+    const clearTypes = async (): Promise<void> => {
+      (element().querySelector('#audit-types .filter-dropdown-clear') as HTMLButtonElement).click();
       await settle();
     };
     const shownTypes = (): string[] => rows().map(row => row.cells[1].textContent!.trim());
     const chosenCount = (): string | undefined =>
       element().querySelector('#audit-types .filter-dropdown-count')?.textContent?.trim();
-    // A type of an earlier listing stays chosen even if no event loaded now has it: set through the component.
-    const keepChosen = (...types: string[]): void => {
-      (fixture.componentInstance as unknown as { onTypesChange(chosen: string[]): void }).onTypesChange(types);
-      fixture.detectChanges();
-    };
     const typeActor = (value: string): void => {
       const field = element().querySelector('#audit-actor') as HTMLInputElement;
       field.value = value;
       field.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
+    const lastQuery = (): AuditQuery => auditEvents.list.mock.calls.at(-1)![0];
+    const byName = (names: string[], language?: string): string[] =>
+      [...names].sort((a, b) => a.localeCompare(b, language));
     const loaded = [
       event('e-1', { event_type: 'Revocation' }),
       event('e-2', { event_type: 'IssuanceCompleted' }),
       event('e-3', { event_type: 'Revocation' })
     ];
 
-    it('offers only the types of the events loaded, once each, by name, in alphabetical order', async () => {
-      auditEvents.list.mockReturnValue(of(page(loaded)));
-      await open();
+    describe('its options', () => {
+      // ac AC-05: the catalogue, not the events loaded, so a type only in pages not loaded can be chosen.
+      it('are every type of the catalogue, once each, by name, in alphabetical order, whatever is loaded', async () => {
+        auditEvents.list.mockReturnValue(of(page(loaded)));
+        await open();
 
-      await openTypes();
+        await openTypes();
 
-      expect(options()).toEqual(['audit.eventType.IssuanceCompleted', 'audit.eventType.Revocation']);
-      expect(document.querySelector('.filter-dropdown-search input')).not.toBeNull();
+        expect(AUDIT_EVENT_TYPES).toHaveLength(51);
+        expect(options()).toEqual(byName(AUDIT_EVENT_TYPES.map(type => `audit.eventType.${type}`)));
+        expect(document.querySelector('.filter-dropdown-search input')).not.toBeNull();
+      });
+
+      // ac AC-05 and EC-05, NFR-1: the names of each language, in its order; a change of language queries nothing.
+      it.each([['es', 'en'], ['ca', 'fi']])('are named and sorted in %s, then in %s after a change', async (first, second) => {
+        const translate = TestBed.inject(TranslateService);
+        const names = (language: string): string[] => {
+          const eventTypes = (translations(language)['audit'] as { eventType: Record<string, string> }).eventType;
+          return byName(AUDIT_EVENT_TYPES.map(type => eventTypes[type]), language);
+        };
+        translate.setTranslation(first, translations(first));
+        translate.setTranslation(second, translations(second));
+        translate.use(first);
+        await open();
+        (fixture.componentInstance as unknown as TypeFilter).onTypesChange(['Revocation']);
+        await settle();
+        const queries = auditEvents.list.mock.calls.length;
+
+        await openTypes();
+        expect(options()).toEqual(names(first));
+        await confirmTypes();
+        const afterConfirm = auditEvents.list.mock.calls.length;
+
+        translate.use(second);
+        await settle();
+        await openTypes();
+
+        expect(options()).toEqual(names(second));
+        expect(new Set(options()).size).toBe(51);
+        expect(auditEvents.list).toHaveBeenCalledTimes(afterConfirm);
+        expect(afterConfirm).toBe(queries + 1);
+        expect(chosenCount()).toBe('1');
+      });
+
+      it('narrow to the ones whose name contains what is typed', async () => {
+        await open();
+        await openTypes();
+
+        await searchTypes('revoc');
+
+        expect(options()).toEqual(['audit.eventType.Revocation']);
+      });
     });
 
-    it('names the types in the language of the portal, and follows a change of language', async () => {
-      auditEvents.list.mockReturnValue(of(page(loaded)));
-      await open();
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('es', { audit: { eventType: { Revocation: 'Revocación', IssuanceCompleted: 'Emisión completada' } } });
-      translate.use('es');
-      await settle();
+    // ac AC-06: it never disappears, so a choice without results can always be changed.
+    describe('the dropdown', () => {
+      it('is there while the first page is on its way', () => {
+        auditEvents.list.mockReturnValue(new Subject<AuditEventsPage>().asObservable());
+        fixture = TestBed.createComponent(AuditComponent);
+        fixture.detectChanges();
 
-      await openTypes();
+        expect(element().querySelector('#audit-skeleton')).not.toBeNull();
+        expect(element().querySelector('#audit-types')).not.toBeNull();
+      });
 
-      expect(options()).toEqual(['Emisión completada', 'Revocación']);
+      it('is there when the API fails', async () => {
+        auditEvents.list.mockReturnValue(failsLater(problem('rate_limited', 429)));
+        await open();
+        await settle();
+
+        expect(element().querySelector('#audit-error')).not.toBeNull();
+        expect(element().querySelector('#audit-types')).not.toBeNull();
+      });
+
+      it('is there when the period has no events', async () => {
+        auditEvents.list.mockReturnValue(of(page([])));
+        await open();
+
+        expect(element().querySelector('#audit-empty')).not.toBeNull();
+        expect(element().querySelector('#audit-types')).not.toBeNull();
+      });
     });
 
-    it('is not offered while there are no events', async () => {
-      auditEvents.list.mockReturnValue(of(page([])));
+    // ac AC-01, AC-02, AC-07, AC-08 and AC-13: «Confirmar» is a query, with what is on screen.
+    it('«Confirmar» asks the API at once for the types, with the period and the actor on screen', async () => {
+      auditEvents.list
+        .mockReturnValueOnce(of(page(loaded)))
+        .mockReturnValueOnce(of(page([event('e-9', { event_type: 'SystemAuthenticated' })])));
       await open();
-
-      expect(element().querySelector('#audit-types')).toBeNull();
-    });
-
-    it('narrows the options to the ones whose name contains what is typed', async () => {
-      auditEvents.list.mockReturnValue(of(page(loaded)));
-      await open();
-      await openTypes();
-
-      await searchTypes('revoc');
-
-      expect(options()).toEqual(['audit.eventType.Revocation']);
-    });
-
-    it('shows only the events of the chosen types, and counts them, without asking the API', async () => {
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('en', { audit: { resultsCount: '{{count}} events' } });
-      translate.use('en');
-      auditEvents.list.mockReturnValue(of(page(loaded)));
-      await open();
-
-      await chooseTypes('Revocation');
-
-      expect(auditEvents.list).toHaveBeenCalledTimes(1);
-      expect(rows().map(row => row.textContent)).toEqual([
-        expect.stringContaining('i-e-1'), expect.stringContaining('i-e-3')
-      ]);
-      expect(text('#audit-count').trim()).toBe('2 events');
-    });
-
-    it('takes several types at once, and tells how many are chosen', async () => {
-      auditEvents.list.mockReturnValue(of(page([...loaded, event('e-4', { event_type: 'SystemAuthenticated' })])));
-      await open();
+      typeActor('  u-2 ');
+      setDates('2026-11-01', '2026-11-10');
 
       await chooseTypes('SystemAuthenticated', 'Revocation');
 
-      expect(auditEvents.list).toHaveBeenCalledTimes(1);
-      expect(rows().map(row => row.textContent)).toEqual([
-        expect.stringContaining('i-e-1'), expect.stringContaining('i-e-3'), expect.stringContaining('i-e-4')
-      ]);
+      expect(auditEvents.list).toHaveBeenCalledTimes(2);
+      const [query, cursor] = auditEvents.list.mock.calls[1];
+      expect(query).toEqual({
+        period: query.period, actorId: 'u-2', eventTypes: ['SystemAuthenticated', 'Revocation']
+      });
+      expect(query.period.from).toEqual(new Date(2026, 10, 1));
+      expect(cursor).toBeUndefined();
+      expect(shownTypes()).toEqual(['audit.eventType.SystemAuthenticated']);
       expect(chosenCount()).toBe('2');
     });
 
-    // prd AC-13, ac AC-05: the actor goes to the API; the types, never, and they apply to its answer.
-    it('works with the actor: the API gets the actor alone, the listing shows that actor and those types', async () => {
-      auditEvents.list
-        .mockReturnValueOnce(of(page(loaded)))
-        .mockReturnValueOnce(of(page([
-          event('e-7', { event_type: 'Revocation', actor: { kind: 'Person', id: 'u-2' } }),
-          event('e-8', { event_type: 'IssuanceCompleted', actor: { kind: 'Person', id: 'u-2' } })
-        ])));
+    // ac AC-13, PRD §5: the section never hides a row the API has sent.
+    it('shows every row the API answers, without filtering them in the browser', async () => {
+      auditEvents.list.mockReturnValueOnce(of(page(loaded))).mockReturnValueOnce(of(page(loaded, 'cursor-1')));
+      await open();
+
+      await chooseTypes('Revocation');
+
+      expect(rows()).toHaveLength(3);
+      expect(element().querySelector('#audit-empty-in-loaded')).toBeNull();
+    });
+
+    // D2: «Confirmar» is an action of the auditor, also when the choice is the same.
+    it('«Confirmar» asks again with the same types', async () => {
       await open();
       await chooseTypes('Revocation');
-      typeActor('u-2');
 
+      await openTypes();
+      await confirmTypes();
+
+      expect(auditEvents.list).toHaveBeenCalledTimes(3);
+      expect(lastQuery().eventTypes).toEqual(['Revocation']);
+    });
+
+    // ac AC-08: an invalid period holds the types back, chosen, for the next query.
+    it('does not ask with an invalid period: the types stay chosen and go with the next «Consultar»', async () => {
+      auditEvents.list.mockReturnValue(of(page(loaded)));
+      await open();
+      setDates('2026-11-10', '2026-11-01');
+
+      await chooseTypes('Revocation');
+
+      expect(auditEvents.list).toHaveBeenCalledTimes(1);
+      expect(chosenCount()).toBe('1');
+      expect(element().querySelector('#audit-period-error')).not.toBeNull();
+      expect(rows()).toHaveLength(3);
+      expect(element().querySelector('#audit-empty-filtered')).toBeNull();
+
+      setDates('2026-11-01', '2026-11-10');
       button('audit-consult-btn').click();
       await settle();
 
-      const [query] = auditEvents.list.mock.calls[1];
-      expect(query).toEqual({ period: query.period, actorId: 'u-2' });
-      expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-e-7')]);
+      expect(lastQuery().eventTypes).toEqual(['Revocation']);
     });
 
-    // ac EC-07: filtering by the actor of a row keeps the types chosen.
-    it('keeps the chosen types when the actor of a row is filtered', async () => {
+    // ac AC-09: clearing the chip is a query too, without types.
+    it('clearing the chip asks at once without types', async () => {
+      await open();
+      await chooseTypes('Revocation');
+      typeActor('u-1');
+
+      await clearTypes();
+
+      expect(auditEvents.list).toHaveBeenCalledTimes(3);
+      expect(lastQuery()).toEqual({ period: lastQuery().period, actorId: 'u-1' });
+      expect(lastQuery().eventTypes).toBeUndefined();
+      expect(chosenCount()).toBeUndefined();
+    });
+
+    // ac EC-01 and EC-02, D1: «Confirmar» and clearing the chip are not held back by a request on its way; the
+    // latest wins and the earlier answer is dropped.
+    describe('with a request on its way', () => {
+      it('«Confirmar» launches its own, and the answer of the earlier one is dropped', async () => {
+        const earlierNextPage = new Subject<AuditEventsPage>();
+        auditEvents.list
+          .mockReturnValueOnce(of(page(loaded, 'cursor-1')))
+          .mockReturnValueOnce(earlierNextPage.asObservable())
+          .mockReturnValueOnce(of(page([event('later', { event_type: 'Revocation' })])));
+        await open();
+        button('audit-next-btn').click();
+        fixture.detectChanges();
+
+        await chooseTypes('Revocation');
+        earlierNextPage.next(page([event('earlier')], 'cursor-2'));
+        earlierNextPage.complete();
+        await settle();
+
+        expect(lastQuery().eventTypes).toEqual(['Revocation']);
+        expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+        expect(element().querySelector('#audit-next-btn')).toBeNull();
+        expect(button('audit-consult-btn').disabled).toBe(false);
+      });
+
+      it('clearing the chip launches its own, and the answer of the earlier one is dropped', async () => {
+        const earlier = new Subject<AuditEventsPage>();
+        auditEvents.list
+          .mockReturnValueOnce(of(page(loaded)))
+          .mockReturnValueOnce(of(page(loaded, 'cursor-1')))
+          .mockReturnValueOnce(earlier.asObservable())
+          .mockReturnValueOnce(of(page([event('later')])));
+        await open();
+        await chooseTypes('Revocation');
+        button('audit-next-btn').click();
+        fixture.detectChanges();
+
+        await clearTypes();
+        earlier.next(page([event('earlier')]));
+        earlier.complete();
+        await settle();
+
+        expect(lastQuery().eventTypes).toBeUndefined();
+        expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+        expect(button('audit-consult-btn').disabled).toBe(false);
+      });
+    });
+
+    // ac AC-04 and AC-12: the cursor belongs to the active query, types included; the count grows.
+    it('goes with the next page, which adds the rows the API sends and grows the count', async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', { audit: { resultsCount: '{{count}} events', resultsCountMore: '{{count}}+ events' } });
+      translate.use('en');
+      auditEvents.list
+        .mockReturnValueOnce(of(page(loaded)))
+        .mockReturnValueOnce(of(page([event('e-1', { event_type: 'Revocation' })], 'cursor-1')))
+        .mockReturnValueOnce(of(page([event('e-4', { event_type: 'Revocation' })])));
+      await open();
+      await chooseTypes('Revocation');
+      expect(text('#audit-count').trim()).toBe('1+ events');
+      typeActor('someone-else');
+
+      button('audit-next-btn').click();
+      await settle();
+
+      const [query, cursor] = auditEvents.list.mock.calls[2];
+      expect(cursor).toBe('cursor-1');
+      expect(query).toBe(auditEvents.list.mock.calls[1][0]);
+      expect(query.eventTypes).toEqual(['Revocation']);
+      expect(rows()).toHaveLength(2);
+      expect(text('#audit-count').trim()).toBe('2 events');
+    });
+
+    // ac AC-03: a new period keeps the types.
+    it('goes with a new period', async () => {
+      await open();
+      await chooseTypes('Revocation');
+
+      setDates('2026-10-20', '2026-11-18');
+      button('audit-consult-btn').click();
+      await settle();
+
+      expect(lastQuery().eventTypes).toEqual(['Revocation']);
+      expect(lastQuery().period.from).toEqual(new Date(2026, 9, 20));
+      expect(chosenCount()).toBe('1');
+    });
+
+    // ac AC-11: the actor of a row goes with the types of the active query, and the controls go back to them.
+    it('stays with the actor of a row: the types of the active query, not the ones chosen since', async () => {
       auditEvents.list.mockReturnValue(of(page(loaded)));
       await open();
       await chooseTypes('Revocation');
+      setDates('2026-11-10', '2026-11-01');
+      await chooseTypes('IssuanceCompleted');
+      expect(chosenCount()).toBe('2');
 
       (rows()[0].querySelector('.audit__filter-actor') as HTMLButtonElement).click();
       await settle();
 
-      const [query] = auditEvents.list.mock.calls[1];
-      expect(query).toEqual({ period: query.period, actorId: 'u-1' });
+      expect(lastQuery()).toEqual({ period: lastQuery().period, actorId: 'u-1', eventTypes: ['Revocation'] });
       expect(chosenCount()).toBe('1');
-      expect(shownTypes()).toEqual(['audit.eventType.Revocation', 'audit.eventType.Revocation']);
     });
 
-    // ac AC-08: «Quitar filtros» with an actor and types empties both and asks the period without the actor.
-    it('is emptied with the actor by «Quitar filtros», which asks the period without the actor', async () => {
+    // ac AC-10 and AC-12: a type without events gives the empty state of the filters, with the dropdown at hand.
+    it('without events gives the empty state of the filters, and «Quitar filtros» asks without actor nor types', async () => {
       auditEvents.list
         .mockReturnValueOnce(of(page(loaded)))
         .mockReturnValueOnce(of(page([])))
         .mockReturnValueOnce(of(page(loaded)));
       await open();
-      await chooseTypes('Revocation');
-      typeActor('nobody');
-      button('audit-consult-btn').click();
-      await settle();
+      typeActor('u-1');
+
+      await chooseTypes('AuditWriteDenied');
+
+      expect(text('#audit-empty-filtered')).toContain('audit.emptyFiltered');
+      expect(element().querySelector('#audit-empty')).toBeNull();
+      expect(element().querySelector('#audit-count')).toBeNull();
+      expect(element().querySelector('#audit-types')).not.toBeNull();
 
       button('audit-clear-filters-btn').click();
       await settle();
@@ -647,116 +818,68 @@ describe('AuditComponent', () => {
       expect(query).toEqual({ period: filtered.period });
       expect(cursor).toBeUndefined();
       expect((element().querySelector('#audit-actor') as HTMLInputElement).value).toBe('');
-      expect(rows()).toHaveLength(3);
       expect(chosenCount()).toBeUndefined();
+      expect(rows()).toHaveLength(3);
     });
 
-    // ac EC-04: one query at a time, «Quitar filtros» included.
-    it('offers «Quitar filtros» disabled while a query is on its way', async () => {
-      const pending = new Subject<AuditEventsPage>();
-      auditEvents.list
-        .mockReturnValueOnce(of(page([event('e-1', { event_type: 'IssuanceCompleted' })])))
-        .mockReturnValueOnce(pending.asObservable());
+    // ac AC-12: types alone are filters too.
+    it('alone, without events, give the empty state of the filters, not the one of the period', async () => {
+      auditEvents.list.mockReturnValueOnce(of(page(loaded))).mockReturnValueOnce(of(page([])));
       await open();
-      keepChosen('Revocation');
 
-      button('audit-consult-btn').click();
-      fixture.detectChanges();
+      await chooseTypes('AuditWriteDenied');
 
-      expect(button('audit-clear-filters-btn').disabled).toBe(true);
-      button('audit-clear-filters-btn').click();
-      fixture.detectChanges();
       expect(element().querySelector('#audit-empty-filtered')).not.toBeNull();
+      expect(element().querySelector('#audit-empty')).toBeNull();
     });
 
-    // ac AC-06: the cursor belongs to the active query; the chosen types apply to the next page as well.
-    it('applies to the next page, which adds its own types to the options', async () => {
+    // ac EC-04: the whole catalogue at once.
+    it('can be all the types of the catalogue at once', async () => {
+      await open();
+
+      (fixture.componentInstance as unknown as TypeFilter).onTypesChange([...AUDIT_EVENT_TYPES]);
+      await settle();
+
+      expect(lastQuery().eventTypes).toEqual([...AUDIT_EVENT_TYPES]);
+      expect(chosenCount()).toBe('51');
+    });
+
+    // ac ES-01: an error keeps the dropdown with the choice, to change it or confirm it again.
+    it('keeps the choice in the dropdown when the API fails', async () => {
       auditEvents.list
+        .mockReturnValueOnce(of(page(loaded)))
+        .mockReturnValueOnce(failsLater(problem('rate_limited', 429, { 'Retry-After': '7' })));
+      await open();
+
+      await chooseTypes('Revocation');
+      await settle();
+
+      expect(text('#audit-error')).toContain('audit.error.rate_limited');
+      expect(chosenCount()).toBe('1');
+      expect(element().querySelector('#audit-types')).not.toBeNull();
+    });
+
+    // ac ES-03: a failed next page is retried with the same query, types included, and the same cursor.
+    it('goes with the retry of a next page that failed', async () => {
+      auditEvents.list
+        .mockReturnValueOnce(of(page(loaded)))
         .mockReturnValueOnce(of(page(loaded, 'cursor-1')))
-        .mockReturnValueOnce(of(page([event('e-4', { event_type: 'Revocation' }), event('e-5', { event_type: 'SystemAuthenticated' })])));
+        .mockReturnValueOnce(failsLater(problem('rate_limited', 429)))
+        .mockReturnValueOnce(of(page([event('e-4', { event_type: 'Revocation' })])));
       await open();
       await chooseTypes('Revocation');
+      button('audit-next-btn').click();
+      await settle();
+      await settle();
+      expect(rows()).toHaveLength(3);
 
       button('audit-next-btn').click();
       await settle();
 
-      const [query, cursor] = auditEvents.list.mock.calls[1];
+      const [query, cursor] = auditEvents.list.mock.calls[3];
+      expect(query).toBe(auditEvents.list.mock.calls[1][0]);
       expect(cursor).toBe('cursor-1');
-      expect(query).toBe(auditEvents.list.mock.calls[0][0]);
-      expect(rows()).toHaveLength(3);
-      expect(shownTypes()).toEqual(Array(3).fill('audit.eventType.Revocation'));
-      await openTypes();
-      expect(options()).toContain('audit.eventType.SystemAuthenticated');
-    });
-
-    // prd AC-13, ac AC-05: a new period keeps the filters chosen.
-    it('keeps the chosen types for a new query, which does not send them, and offers them even if absent', async () => {
-      auditEvents.list
-        .mockReturnValueOnce(of(page(loaded)))
-        .mockReturnValueOnce(of(page([event('e-6', { event_type: 'IssuanceCompleted' })])));
-      await open();
-      await chooseTypes('Revocation');
-
-      setDates('2026-11-01', '2026-11-10');
-      button('audit-consult-btn').click();
-      await settle();
-
-      const [query] = auditEvents.list.mock.calls[1];
-      expect(query).toEqual({ period: query.period });
-      expect(query.period.from).toEqual(new Date(2026, 10, 1));
-      expect(element().querySelector('#audit-table')).toBeNull();
-      await openTypes();
-      expect(options()).toEqual(['audit.eventType.IssuanceCompleted', 'audit.eventType.Revocation']);
-    });
-
-    // prd AC-13, ac AC-05: with an actor and types active, a new period keeps the same actor_id and the types.
-    it('keeps the actor and the types when the period changes', async () => {
-      auditEvents.list.mockReturnValue(of(page(loaded)));
-      await open();
-      await chooseTypes('Revocation');
-      typeActor('u-1');
-      button('audit-consult-btn').click();
-      await settle();
-
-      setDates('2026-11-01', '2026-11-10');
-      button('audit-consult-btn').click();
-      await settle();
-
-      const [query] = auditEvents.list.mock.calls[2];
-      expect(query).toEqual({ period: query.period, actorId: 'u-1' });
-      expect(query.period.from).toEqual(new Date(2026, 10, 1));
-      expect(chosenCount()).toBe('1');
-      expect(shownTypes()).toEqual(['audit.eventType.Revocation', 'audit.eventType.Revocation']);
-    });
-
-    it('says that nothing loaded is of the chosen types while the API has more pages', async () => {
-      auditEvents.list.mockReturnValue(of(page([event('e-1', { event_type: 'IssuanceCompleted' })], 'cursor-1')));
-      await open();
-      keepChosen('Revocation');
-
-      expect(text('#audit-empty-in-loaded')).toContain('audit.emptyInLoaded');
-      // ac AC-07: no count with an empty listing.
-      expect(element().querySelector('#audit-count')).toBeNull();
-      expect(element().querySelector('#audit-next-btn')).not.toBeNull();
-      expect(element().querySelector('#audit-table')).toBeNull();
-      expect(element().querySelector('#audit-empty-filtered')).toBeNull();
-    });
-
-    it('shows the empty state of the filters when the last page has none, and «Quitar filtros» shows them all again', async () => {
-      auditEvents.list.mockReturnValue(of(page([event('e-1', { event_type: 'IssuanceCompleted' })])));
-      await open();
-      keepChosen('Revocation');
-
-      expect(text('#audit-empty-filtered')).toContain('audit.emptyFiltered');
-      expect(element().querySelector('#audit-empty-in-loaded')).toBeNull();
-      expect(element().querySelector('#audit-count')).toBeNull();
-
-      button('audit-clear-filters-btn').click();
-      await settle();
-
-      expect(auditEvents.list).toHaveBeenCalledTimes(1);
-      expect(rows()).toHaveLength(1);
-      expect(element().querySelector('#audit-types .filter-dropdown-count')).toBeNull();
+      expect(rows()).toHaveLength(4);
     });
   });
 
@@ -799,7 +922,7 @@ describe('AuditComponent', () => {
         expect(actorField().placeholder).toBe('audit.filters.actorHint');
       });
 
-      // prd AC-13, ac AC-05: the actor goes with the period; the types are never sent.
+      // prd AC-13: the actor goes with the period, and no types while none is chosen.
       it('goes with the period, alone', async () => {
         typeActor('u-1');
 
