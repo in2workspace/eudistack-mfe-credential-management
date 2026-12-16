@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **EUD-406 — The machine's key only with direct delivery**: the issuance form generates the key pair of a LEARCredentialMachine, sends its public half as `holder_key` and shows the private key in the result only when it is delivered `direct`. With `ui` or `email` the request carries no `holder_key` and no `mandatee.id`, and the result has no key section: the Issuer binds the machine to the key the wallet proves when it redeems the offer, and refuses a `holder_key` in those modes (EUD-254 AD-8). Deploy it with the Issuer of the same order: the previous form sends a `holder_key` with `ui` and `email`, which that Issuer refuses with 400.
 - **EUD-406 — Direct is not withheld from bound types**: the delivery options follow the tenant's catalogue entry, which may offer `direct` for any type (EUD-254 AD-9). Without a catalogue entry the form still offers `ui` and `email` only.
 
+### Removed
+- **EUD-406 — What the wallet path no longer needs**: the result dialog of a `ui` or `email` emission loses its key section, its close guard and its gated "Done", which no emission could reach any more; the key section stays on the `direct` result. `requiresHolderBinding` (helper and `CredentialIssuerMetadataService` method) is removed: nothing reads it since the delivery options stopped depending on binding.
+
 ## [3.15.1] - 2026-12-17
 
 ### Fixed

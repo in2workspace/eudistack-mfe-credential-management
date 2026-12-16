@@ -645,19 +645,18 @@ export class CredentialIssuanceService {
           this.hasSubmitted$.set(true);
           this.holderKeyStore.clear();
 
-          // Only a machine delivered direct is bound to a key this attempt generated, so only then
-          // is a private key owed to the Operator (EUD-406 AC-07, AC-08).
-          const requiresHolderKeySection = requiresHolderKey;
-          const privateKeyHex = requiresHolderKeySection
-            ? this.takeSealedPrivateKey(configId, submissionId)
-            : undefined;
-
           if (deliveryMode === 'direct') {
-            return this.openDirectCredentialResultDialog(response, requiresHolderKeySection, privateKeyHex, outcomes);
+            // Only a machine delivered direct is bound to a key this attempt generated, so only then
+            // is a private key owed to the Operator (EUD-406 AC-07).
+            const privateKeyHex = requiresHolderKey
+              ? this.takeSealedPrivateKey(configId, submissionId)
+              : undefined;
+            return this.openDirectCredentialResultDialog(response, requiresHolderKey, privateKeyHex, outcomes);
           }
-          // ui or email: the extended CredentialOfferDialogComponent, whether or not a QR URI came
-          // back, so an email emission still gets its outcome box.
-          return this.openCredentialOfferDialog(this.extractCredentialOfferUri(response), requiresHolderKeySection, privateKeyHex, outcomes);
+          // ui or email: no key was generated, the wallet proves its own (EUD-406 AC-08). The offer
+          // dialog opens whether or not a QR URI came back, so an email emission still gets its
+          // outcome box.
+          return this.openCredentialOfferDialog(this.extractCredentialOfferUri(response), outcomes);
         }),
         switchMap(() => from(this.navigateToCredentials())),
         catchError((error: unknown) => this.handleIssuanceFailure(error))
@@ -767,12 +766,10 @@ export class CredentialIssuanceService {
 
   private openCredentialOfferDialog(
     credentialOfferUri: string | undefined,
-    requiresHolderKeySection: boolean,
-    privateKeyHex: string | undefined,
     outcomes: ReadonlyMap<DeliveryModeToken, ChannelOutcome>
   ): Observable<any> {
     const dialogData: CredentialOfferDialogData = {
-      credentialOfferUri, requiresHolderKeySection, privateKeyHex, outcomes,
+      credentialOfferUri, outcomes,
       summary: this.buildIssuedSummary()
     };
     const dialogRef = this.matDialog.open(CredentialOfferDialogComponent, {
@@ -780,11 +777,10 @@ export class CredentialIssuanceService {
       autoFocus: false,
       width: '560px',
       panelClass: ['dialog-custom', 'result-dialog'],
-      // closeOnNavigation must be false whenever UncopiedArtifactCloseGuard is active, or
-      // Material closes the dialog on NavigationStart before the guard's popstate listener ever
-      // gets a chance to react to the browser's back button.
-      disableClose: requiresHolderKeySection,
-      closeOnNavigation: !requiresHolderKeySection
+      // Nothing to protect on this surface (no key, EUD-406 AC-08): the close guard, and with it
+      // disableClose / closeOnNavigation: false, belong to the direct surface only.
+      disableClose: false,
+      closeOnNavigation: true
     });
     return dialogRef.afterClosed().pipe(tap(() => this.holderPrivateKeyStore.clear()));
   }

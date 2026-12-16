@@ -757,7 +757,7 @@ describe('CredentialIssuanceService', () => {
         // instead of falling back to the old plain "credential created" dialog.
         const [component, config] = mockMatDialog.open.mock.calls[0];
         expect(component).toBe(CredentialOfferDialogComponent);
-        expect(config.data.requiresHolderKeySection).toBe(false);
+        expect(config.data).not.toHaveProperty('privateKeyHex');
         expect(config.data.credentialOfferUri).toBeUndefined();
         expect(config.data.outcomes.get('email')).toBe('delivered');
         expect(service.hasSubmitted$()).toBe(true);
@@ -886,9 +886,11 @@ describe('CredentialIssuanceService', () => {
         expect(request.holder_key).toBeUndefined();
         // The Issuer writes mandatee.id from the key the wallet proves (EC-03).
         expect(request.payload.mandatee.id).toBeUndefined();
-        expect(mockMatDialog.open).toHaveBeenCalledWith(CredentialOfferDialogComponent, expect.objectContaining({
-          data: expect.objectContaining({ requiresHolderKeySection: false, privateKeyHex: undefined })
-        }));
+        const [component, config] = mockMatDialog.open.mock.calls[0];
+        expect(component).toBe(CredentialOfferDialogComponent);
+        expect(config.data).not.toHaveProperty('privateKeyHex');
+        expect(config.disableClose).toBe(false);
+        expect(config.closeOnNavigation).toBe(true);
       });
 
       it('EUD-268: the wallet delivery fails (500 delivery_failed) -- the Issuer withdrew the process, so no key section and the private key is cleared', async () => {
