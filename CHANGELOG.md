@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.15.1] - 2026-12-16
+
+### Fixed
+- **EUD-392 — Detail of the migrated (legacy) credentials**: a credential with an old type name (`LEARCredentialEmployee`, `LEARCredentialMachine`, `gx:LabelCredential`) shows the same fields and labels as a current one, read with the newest W3C version of its type that the tenant publishes. Before, it depended on the old versions enabled in the tenant: without them (`dome-dev2`), employee and machine showed a reduced set of fields and a label none; with them (`dome`), the mandator's serial number was missing. The old mandatee names (`first_name`, `last_name`, `emailAddress`) are read as well.
+
 ## [3.15.0] - 2026-12-09
 
 ### Added
