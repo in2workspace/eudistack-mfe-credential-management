@@ -23,7 +23,7 @@ jobs:
     uses: in2workspace/eudistack-devops-workflows/.github/workflows/common-codeql-javascript.yml@5f949958c1932739d0763fd7d733b6b1a634eba2
 
   deploy:
-    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-cd-dev.yml@5f949958c1932739d0763fd7d733b6b1a634eba2
+    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-cd-dev.yml@f2a230b2e7f23d084d743f7d59969fe4b472ce41
     with:
       project_name: eudistack
       region_code: ew1
