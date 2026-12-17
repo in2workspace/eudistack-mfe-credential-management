@@ -855,6 +855,7 @@
       "CertificateMissing": "Certificate not provided",
       "CertificateNotNaturalPerson": "The certificate is not of a natural person",
       "CertificateNotQualified": "The certificate is not qualified",
+      "CertificateRepresentative": "The certificate is a representative certificate",
       "CertificateRevoked": "Certificate revoked",
       "ClientNotRegistered": "Client not registered",
       "ColdStorageUnavailable": "Cold storage unavailable",

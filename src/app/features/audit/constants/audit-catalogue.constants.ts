@@ -68,6 +68,7 @@ export const AUDIT_REASONS = [
   'CertificateMissing',
   'CertificateNotNaturalPerson',
   'CertificateNotQualified',
+  'CertificateRepresentative',
   'CertificateRevoked',
   'ClientNotRegistered',
   'ColdStorageUnavailable',
