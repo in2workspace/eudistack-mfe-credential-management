@@ -219,6 +219,7 @@
       "CertificateMissing": "Varmennetta ei esitetty",
       "CertificateNotNaturalPerson": "Varmenne ei ole luonnollisen henkilön",
       "CertificateNotQualified": "Varmenne ei ole hyväksytty varmenne",
+      "CertificateRepresentative": "Varmenne on edustajan varmenne",
       "CertificateRevoked": "Varmenne mitätöity",
       "ClientNotRegistered": "Asiakasta ei ole rekisteröity",
       "ColdStorageUnavailable": "Arkistotallennus ei käytettävissä",
