@@ -1,5 +1,5 @@
 /**
- * Categories, event types, results and reasons of the audit event catalogue 2.5.0 (`catalogo-eventos.yaml`
+ * Categories, event types, results and reasons of the audit event catalogue 2.6.0 (`catalogo-eventos.yaml`
  * of EUD-329), copied by hand with each catalogue version (design EUD-331 AD-1, AD-2). The categories only mirror
  * the catalogue: the section does not show them. Types, results and reasons have a translation under
  * `audit.eventType.*`, `audit.result.*` and `audit.reason.*`, so the section never shows a catalogue code;

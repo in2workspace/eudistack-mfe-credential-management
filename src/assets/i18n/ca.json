@@ -881,6 +881,7 @@
       "CertificateMissing": "Certificat no presentat",
       "CertificateNotNaturalPerson": "El certificat no és de persona física",
       "CertificateNotQualified": "El certificat no és qualificat",
+      "CertificateRepresentative": "El certificat és de representant",
       "CertificateRevoked": "Certificat revocat",
       "ClientNotRegistered": "Client no registrat",
       "ColdStorageUnavailable": "Emmagatzematge d'arxiu no disponible",
