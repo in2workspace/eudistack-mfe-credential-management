@@ -17,14 +17,18 @@
  *   - powers use `tmf_domain` / `tmf_function` / `tmf_action`
  *     (current model: `domain` / `function` / `action`)
  *   - mandator uses `emailAddress` (current model: `email`)
+ *   - mandatee may use `first_name` / `last_name` / `emailAddress`
+ *     (current model: `firstName` / `lastName` / `email`)
  *
  * WHAT THIS DOES
  * --------------
  *   - matchLegacyConfig():     resolves a legacy `type[]` to the HIGHEST
- *                              versioned config that still DECLARES that legacy
- *                              type name in credential_definition.type
- *                              (employee -> w3c.3, machine -> w3c.2, label -> w3c.1).
- *   - normalizeLegacyCredential(): rewrites tmf_* powers and emailAddress so the
+ *                              versioned W3C config of the same type, whether or not
+ *                              the tenant still publishes the versions that declare
+ *                              the legacy name (employee -> w3c.4, machine -> w3c.3,
+ *                              label -> w3c.2). Legacy and current credentials then
+ *                              show the same fields.
+ *   - normalizeLegacyCredential(): rewrites the old field names above so the
  *                              existing renderers work unchanged.
  *
  * HOW TO REMOVE (when no legacy issuances remain in the DB)
@@ -38,6 +42,7 @@
  * ============================================================================= */
 
 import { CredentialConfigurationDto } from 'src/app/core/models/dto/credential-issuer-metadata.dto';
+import { parseCredentialConfigurationId } from 'src/app/core/helpers/credential-configuration-id';
 
 export interface LegacyConfigMatch {
   configId: string;
@@ -48,9 +53,9 @@ export interface LegacyConfigMatch {
 const GENERIC_TYPES = new Set(['VerifiableCredential', 'VerifiableAttestation']);
 
 /**
- * Resolves a legacy credential's `type[]` to a metadata configuration by matching
- * the specific (non-generic) type against each config's `credential_definition.type`,
- * and picking the highest version among the matches.
+ * Resolves a legacy credential's `type[]` to the highest version among the W3C configurations
+ * that declare its specific (non-generic) type or whose id names the same type
+ * (`LEARCredentialEmployee` and `learcredential.employee.w3c.4`).
  *
  * Returns null when nothing matches (caller keeps its existing behaviour).
  */
@@ -67,17 +72,25 @@ export function matchLegacyConfig(
     return null;
   }
 
+  const specificTypeNames = new Set(specificTypes.map(normalizeTypeName));
   let best: LegacyConfigMatch | null = null;
   let bestVersion = -Infinity;
 
   for (const [configId, config] of Object.entries(allConfigs)) {
-    const declaredTypes = config.credential_definition?.type ?? [];
-    const declaresLegacyType = declaredTypes.some(t => specificTypes.includes(t));
-    if (!declaresLegacyType) {
+    // Only W3C configurations declare types: a legacy credential never takes an SD-JWT schema.
+    const declaredTypes = config.credential_definition?.type;
+    if (!declaredTypes) {
       continue;
     }
 
-    const version = parseConfigVersion(configId);
+    const parsed = parseCredentialConfigurationId(configId);
+    const isSameType = parsed !== null
+      && specificTypeNames.has(normalizeTypeName(parsed.lineage.slice(0, -(parsed.formatFamily.length + 1))));
+    if (!isSameType && !declaredTypes.some(t => specificTypes.includes(t))) {
+      continue;
+    }
+
+    const version = parsed?.version ?? 0;
     if (version > bestVersion) {
       bestVersion = version;
       best = { configId, config };
@@ -109,6 +122,10 @@ export function normalizeLegacyCredential<T>(vc: T): T {
     if (mandator && mandator.email == null && mandator.emailAddress != null) {
       mandator.email = mandator.emailAddress;
     }
+
+    if (mandate.mandatee) {
+      mandate.mandatee = normalizeMandatee(mandate.mandatee);
+    }
   }
 
   return clone as T;
@@ -125,11 +142,24 @@ export function stripLegacyVersionSuffix(name: string): string {
   return name.replace(/\s*\((?:DOME\s*)?v\d+\)\s*$/i, '').trim();
 }
 
-/** Extracts the trailing numeric version from a config id (e.g. "...w3c.3" -> 3). */
-function parseConfigVersion(configId: string): number {
-  const lastSegment = configId.split('.').pop();
-  const version = Number(lastSegment);
-  return Number.isFinite(version) ? version : 0;
+/** `LEARCredentialEmployee` and `learcredential.employee` are the same type written in two ways. */
+function normalizeTypeName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** Maps the old mandatee keys onto the current ones; a key the mandatee lacks is not added. */
+function normalizeMandatee(mandatee: Record<string, unknown>): Record<string, unknown> {
+  const m = { ...mandatee };
+  if (m['firstName'] == null && m['first_name'] != null) {
+    m['firstName'] = m['first_name'];
+  }
+  if (m['lastName'] == null && m['last_name'] != null) {
+    m['lastName'] = m['last_name'];
+  }
+  if (m['email'] == null && m['emailAddress'] != null) {
+    m['email'] = m['emailAddress'];
+  }
+  return m;
 }
 
 /** Maps DOME v1 `tmf_*` power keys onto the current `domain` / `function` / `action` keys. */

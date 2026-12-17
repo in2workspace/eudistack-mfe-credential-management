@@ -74,6 +74,23 @@ describe('IssuanceQueryService', () => {
       request.flush(page);
     });
 
+    it('asks for every version of the entry only when told to, in the listing and in the search', () => {
+      service.list({ credential_configuration_id: 'doctor.sd.1', all_versions: true }).subscribe();
+      const all = http.expectOne(req => req.url === ISSUANCES_URL);
+      expect(all.request.params.get('all_versions')).toBe('true');
+      all.flush(page);
+
+      service.list({ credential_configuration_id: 'doctor.sd.1' }).subscribe();
+      const exact = http.expectOne(req => req.url === ISSUANCES_URL);
+      expect(exact.request.params.has('all_versions')).toBe(false);
+      exact.flush(page);
+
+      service.search({ subject: 'garcia' }, { credential_configuration_id: 'doctor.sd.1', all_versions: true }).subscribe();
+      const search = http.expectOne(req => req.url === SEARCH_URL);
+      expect(search.request.body.all_versions).toBe(true);
+      search.flush(page);
+    });
+
     it('leaves out an empty state list', () => {
       service.list({ life_cycle_status: [] }).subscribe();
 
