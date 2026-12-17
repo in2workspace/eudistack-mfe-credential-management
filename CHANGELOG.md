@@ -7,11 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.15.1] - 2026-12-16
+## [3.15.3] - 2026-12-17
 
 ### Fixed
 
 - **EUD-409 — after a deployment the portal no longer shows translation keys**: the browser kept `assets/i18n/{lang}.json` for a year, so a person who had already opened the portal could get the new screens (credentials, audit) with the old texts and see their keys. The texts are now asked for as `assets/i18n/{lang}.json?v=<id>`, where `<id>` is a hash of `src/assets/i18n/*.json` that `npm run i18n:generate` writes before every build, test run and `npm start` (not committed); a text file that is not valid JSON stops the build. The files keep their path. The deployment workflows use the `eudistack-devops-workflows` revision that uploads the texts with `Cache-Control: no-cache` and publishes `index.html` after the CloudFront invalidation; the PRO fallback asks for `release_workflow_sha`, the central release workflow revision the release run used.
+
+## [3.15.2] - 2026-12-17
+
+### Fixed
+- **EUD-392 — Detail of the migrated (legacy) credentials**: a credential with an old type name (`LEARCredentialEmployee`, `LEARCredentialMachine`, `gx:LabelCredential`) shows the same fields and labels as a current one, read with the newest W3C version of its type that the tenant publishes. Before, it depended on the old versions enabled in the tenant: without them (`dome-dev2`), employee and machine showed a reduced set of fields and a label none; with them (`dome`), the mandator's serial number was missing. The old mandatee names (`first_name`, `last_name`, `emailAddress`) are read as well.
+- **EUD-392 — The type filter finds every version of the type**: it sends `all_versions` with the chosen entry, so the attestations issued with an earlier version, the migrated ones included, are listed with the current ones. From the platform tenant, where each version is chosen by its technical id, the filter stays exact.
+
+**Deploy note (EUD-392)**, in this order:
+1. The Issuer version that adds `all_versions` (EUD-392, see its changelog), before this one: an earlier Issuer ignores `all_versions` in the listing and rejects it in the search.
+2. This version.
+3. In the tenants with migrated credentials (`dome`), disable the legacy profiles in `tenant_credential_profile`: `learcredential.employee.w3c.1` to `.3`, `learcredential.machine.w3c.1` and `.2`, `gx.labelcredential.w3c.1`.
+4. The script that gives each migrated issuance the id of its profile (`06_set_credential_type.py`, eudistack-core-issuer). Until then the filter does not find them.
+
+**Do not enable those profiles again after step 4.** The detail would read the migrated credentials with them instead of the current one, with no error: the oldest employee ones would lose name, powers and serial number.
+
+## [3.15.1] - 2026-12-17
+
+### Fixed
+- **EUD-402 — Representative certificates in the audit section**: the reason `CertificateRepresentative` (audit catalogue 2.6.0) shows its name instead of «Motivo desconocido».
 
 ## [3.15.0] - 2026-12-09
 

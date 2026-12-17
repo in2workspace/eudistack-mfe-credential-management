@@ -648,6 +648,30 @@ describe('resolveSchema legacy fallback', () => {
     expect(result.vcForEvaluation.credentialSubject.mandate.mandator.email).toBe('jesus.ruiz@in2.es');
   });
 
+  it('shows a legacy label with the current schema when the tenant publishes no old version', () => {
+    const claims = [{ path: ['credentialSubject', 'gx:labelLevel'], display: [{ name: 'Label Level', locale: 'en' }] }];
+    mockMetadataService.getConfigurationById.mockReturnValue(undefined);
+    mockMetadataService.getAllConfigurations.mockReturnValue({
+      'gx.labelcredential.w3c.2': {
+        format: 'jwt_vc_json',
+        credential_definition: { type: ['VerifiableCredential', 'gx.labelcredential.w3c.2'] },
+        credential_metadata: { display: [], claims },
+      },
+    });
+    const vc = {
+      type: ['gx:LabelCredential', 'VerifiableCredential'],
+      issuer: 'did:elsi:VATES-B60645900',
+      credentialSubject: { id: 'urn:label', 'gx:labelLevel': 'BL' },
+    } as any;
+    const data = { credential_configuration_id: 'LABEL_CREDENTIAL', credential: { vc } } as any;
+
+    const result = (service as any).resolveSchema(data, vc);
+
+    const [field] = result.schema.main[0].value;
+    expect(field.label).toBe('Label Level');
+    expect(field.value(result.vcForEvaluation)).toBe('credentialDetails.labelLevelValue.BL');
+  });
+
   it('still throws when neither exact nor legacy resolution matches', () => {
     mockMetadataService.getConfigurationById.mockReturnValue(undefined);
     mockMetadataService.getAllConfigurations.mockReturnValue({});

@@ -21,6 +21,8 @@ export type IssuanceListPhase = 'idle' | 'loading' | 'loadingMore' | 'ready' | '
 export interface IssuanceListFilters {
   statuses: readonly IssuanceLifeCycleStatus[];
   entry: string | null;
+  /** The entry stands for every version of its type and format, not only for its own. */
+  allVersions?: boolean;
   /** Only from the platform tenant (FR-15): one tenant, or null for every tenant. */
   tenant: string | null;
 }
@@ -113,9 +115,13 @@ export class CredentialListStateService {
     this.requestFirstPage(state);
   }
 
-  public setEntry(mode: IssuanceListMode, entry: string | null): void {
+  public setEntry(mode: IssuanceListMode, entry: string | null, allVersions = false): void {
     const state = this.states[mode];
-    state.filters.update(filters => ({ ...filters, entry: entry || null }));
+    state.filters.update(filters => ({
+      ...filters,
+      entry: entry || null,
+      allVersions: (!!entry && allVersions) || undefined,
+    }));
     this.requestFirstPage(state);
   }
 
@@ -182,6 +188,7 @@ export class CredentialListStateService {
     return {
       life_cycle_status: this.apiStatuses(mode, filters),
       credential_configuration_id: filters.entry ?? undefined,
+      all_versions: filters.allVersions,
       tenant: filters.tenant ?? undefined,
     };
   }

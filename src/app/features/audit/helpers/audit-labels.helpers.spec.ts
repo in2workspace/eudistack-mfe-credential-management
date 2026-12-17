@@ -7,8 +7,8 @@ import {
 
 describe('audit label helpers', () => {
 
-  // Catalogue 2.5.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
-  describe('catalogue 2.5.0', () => {
+  // Catalogue 2.6.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
+  describe('catalogue 2.6.0', () => {
     it('has the 12 categories of the catalogue, in its order', () => {
       expect(AUDIT_EVENT_CATEGORIES.map(({ category }) => category)).toEqual([
         'issuance', 'lifecycle', 'issuance_queries', 'status_lists', 'signing', 'configuration', 'authorization',
@@ -27,7 +27,7 @@ describe('audit label helpers', () => {
       expect(portal?.types).toHaveLength(14);
       expect(eventTypeKey('EmailVerificationCodeChecked')).toBe('audit.eventType.EmailVerificationCodeChecked');
       expect(reasonKey('TooManyAttempts')).toBe('audit.reason.TooManyAttempts');
-      expect(AUDIT_REASONS).toHaveLength(122);
+      expect(AUDIT_REASONS).toHaveLength(123);
     });
   });
 

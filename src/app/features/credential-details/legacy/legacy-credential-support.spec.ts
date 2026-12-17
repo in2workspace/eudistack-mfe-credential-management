@@ -22,25 +22,29 @@ const CONFIGS: Record<string, CredentialConfigurationDto> = {
 };
 
 describe('matchLegacyConfig', () => {
-  it('resolves LEARCredentialEmployee to the highest legacy-declaring version (w3c.3)', () => {
-    const result = matchLegacyConfig(['LEARCredentialEmployee', 'VerifiableCredential'], CONFIGS);
-    expect(result?.configId).toBe('learcredential.employee.w3c.3');
+  const EXPECTED = [
+    ['LEARCredentialEmployee', 'learcredential.employee.w3c.4'],
+    ['LEARCredentialMachine', 'learcredential.machine.w3c.3'],
+    ['gx:LabelCredential', 'gx.labelcredential.w3c.2'],
+  ];
+
+  it.each(EXPECTED)('resolves %s to the current version when the old ones are published (%s)', (type, configId) => {
+    expect(matchLegacyConfig([type, 'VerifiableCredential'], CONFIGS)?.configId).toBe(configId);
   });
 
-  it('resolves LEARCredentialMachine to w3c.2 (highest that still declares the legacy type)', () => {
-    const result = matchLegacyConfig(['VerifiableCredential', 'LEARCredentialMachine'], CONFIGS);
-    expect(result?.configId).toBe('learcredential.machine.w3c.2');
+  it.each(EXPECTED)('resolves %s to the current version when it is the only one published (%s)', (type, configId) => {
+    const currentOnly = Object.fromEntries(EXPECTED.map(([, id]) => [id, CONFIGS[id]]));
+    expect(matchLegacyConfig(['VerifiableCredential', type], currentOnly)?.configId).toBe(configId);
   });
 
-  it('resolves gx:LabelCredential to w3c.1 (the only declaring config)', () => {
-    const result = matchLegacyConfig(['VerifiableCredential', 'gx:LabelCredential'], CONFIGS);
-    expect(result?.configId).toBe('gx.labelcredential.w3c.1');
+  it('never resolves to an SD-JWT configuration', () => {
+    const sdJwt: CredentialConfigurationDto = { ...cfg([]), format: 'dc+sd-jwt', credential_definition: undefined };
+    expect(matchLegacyConfig(['LEARCredentialEmployee'], { 'learcredential.employee.sd.9': sdJwt })).toBeNull();
   });
 
-  it('ignores w3c.4/w3c.3/w3c.2 that no longer declare the legacy name', () => {
-    // Only w3c.2 and w3c.3 declare "LEARCredentialEmployee"; w3c.4 must never win.
-    const result = matchLegacyConfig(['LEARCredentialEmployee'], CONFIGS);
-    expect(result?.configId).not.toBe('learcredential.employee.w3c.4');
+  it('resolves by the declared type a configuration whose id names another one', () => {
+    const configs = { 'other.name.w3c.1': cfg(['VerifiableCredential', 'LEARCredentialEmployee']) };
+    expect(matchLegacyConfig(['LEARCredentialEmployee'], configs)?.configId).toBe('other.name.w3c.1');
   });
 
   it('returns null when no config declares the type', () => {
@@ -102,6 +106,21 @@ describe('normalizeLegacyCredential', () => {
     };
     const out: any = normalizeLegacyCredential(vc);
     expect(out.credentialSubject.mandate.mandator.email).toBe('jesus.ruiz@in2.es');
+  });
+
+  it('maps the old mandatee keys onto firstName, lastName and email', () => {
+    const vc = {
+      credentialSubject: { mandate: { mandatee: { first_name: 'Ada', last_name: 'Lovelace', emailAddress: 'ada@example.org' } } },
+    };
+    const out: any = normalizeLegacyCredential(vc);
+    expect(out.credentialSubject.mandate.mandatee)
+      .toMatchObject({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.org' });
+  });
+
+  it('adds no person fields to a machine mandatee', () => {
+    const vc = { credentialSubject: { mandate: { mandatee: { domain: 'machine.example.org' } } } };
+    const out: any = normalizeLegacyCredential(vc);
+    expect(out.credentialSubject.mandate.mandatee).toEqual({ domain: 'machine.example.org' });
   });
 
   it('leaves modern-shaped data unchanged (idempotent)', () => {

@@ -881,6 +881,7 @@
       "CertificateMissing": "Certificado no presentado",
       "CertificateNotNaturalPerson": "El certificado no es de persona física",
       "CertificateNotQualified": "El certificado no es cualificado",
+      "CertificateRepresentative": "El certificado es de representante",
       "CertificateRevoked": "Certificado revocado",
       "ClientNotRegistered": "Cliente no registrado",
       "ColdStorageUnavailable": "Almacenamiento de archivo no disponible",

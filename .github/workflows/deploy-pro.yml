@@ -45,7 +45,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-deploy-pro.yml@f2a230b2e7f23d084d743f7d59969fe4b472ce41
+    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-deploy-pro.yml@dcbb93ca5df2e09e8d47e7881f0903bc9df6b3cb
     with:
       version: ${{ inputs.version }}
       base_artifact_digest: ${{ inputs.base_artifact_digest }}

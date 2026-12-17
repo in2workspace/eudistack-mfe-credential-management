@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-release.yml@f2a230b2e7f23d084d743f7d59969fe4b472ce41
+    uses: in2workspace/eudistack-devops-workflows/.github/workflows/spa-release.yml@dcbb93ca5df2e09e8d47e7881f0903bc9df6b3cb
     with:
       project_name: eudistack
       region_code: ew1

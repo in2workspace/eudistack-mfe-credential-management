@@ -362,6 +362,7 @@ describe('CredentialManagementComponent', () => {
 
       component.onTypeFilterChange(['doctor.sd.1']);
       expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('doctor.sd.1');
+      expect(calls[calls.length - 1].filters.all_versions).toBe(true);
       expect(calls[calls.length - 1].cursor).toBeUndefined();
       expect(component.selectedTypes()).toEqual(['doctor.sd.1']);
 
@@ -371,6 +372,7 @@ describe('CredentialManagementComponent', () => {
 
       component.onTypeFilterChange([]);
       expect(calls[calls.length - 1].filters.credential_configuration_id).toBeUndefined();
+      expect(calls[calls.length - 1].filters.all_versions).toBeUndefined();
       expect(component.selectedTypes()).toEqual([]);
     });
 
@@ -1338,6 +1340,7 @@ describe('CredentialManagementComponent', () => {
       platform.onTypeFilterChange(['gone.sd.1']);
 
       expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('gone.sd.1');
+      expect(calls[calls.length - 1].filters.all_versions).toBeUndefined();
       expect(platform.typeOptions().map(option => option.label)).toContain('gone.sd.1');
     });
 
