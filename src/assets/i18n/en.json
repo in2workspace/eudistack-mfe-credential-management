@@ -258,6 +258,9 @@
     "action": "Action",
     "search": "Search by",
     "searchLabelSubject": "subject",
+    "identifierTypes": {
+      "organization_identifier": "organization ID"
+    },
     "searchPlaceholderSubject": "Joe Doe",
     "statusLabel": {
       "DRAFT": "Draft",

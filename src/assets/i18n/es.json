@@ -258,6 +258,9 @@
     "action": "Acción",
     "search": "Buscar por",
     "searchLabelSubject": "sujeto",
+    "identifierTypes": {
+      "organization_identifier": "ID de organización"
+    },
     "searchPlaceholderSubject": "Juan García",
     "statusLabel": {
       "DRAFT": "Borrador",

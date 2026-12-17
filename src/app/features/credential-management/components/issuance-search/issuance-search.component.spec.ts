@@ -82,6 +82,33 @@ describe('IssuanceSearchComponent', () => {
       expect(label('colegiado')).toBe('colegiado');
     });
 
+    it('starts each type in the selector with a capital, like the name', () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', { credentialManagement: { identifierTypes: { organization_identifier: 'organization ID' } } });
+      translate.use('en');
+      create({ identifierTypes: ['organization_identifier', 'colegiado'] });
+      const option = (fixture.componentInstance as unknown as { identifierOption(name: string): string }).identifierOption.bind(fixture.componentInstance);
+
+      expect(option('organization_identifier')).toBe('Organization ID');
+      expect(option('colegiado')).toBe('Colegiado');
+    });
+
+    it('translates the label once the texts of the language arrive after the bar is shown (ISSUER-LIST-02)', () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.use('en');
+      create({ identifierTypes: ['organization_identifier'] });
+      expect(label()).toBe('credentialManagement.search organization_identifier');
+
+      translate.setTranslation('en', {
+        credentialManagement: { search: 'Search by', searchLabelSubject: 'subject', identifierTypes: { organization_identifier: 'organization ID' } },
+      });
+      fixture.detectChanges();
+      expect(label()).toBe('Search by organization ID');
+
+      chooseBy('name');
+      expect(label()).toBe('Search by subject');
+    });
+
     it('cannot be sent empty', () => {
       create();
 

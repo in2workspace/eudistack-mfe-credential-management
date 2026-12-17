@@ -11,7 +11,7 @@
         (selectionChange)="onCriterionChange($event.value)">
         <mat-option value="name" id="search-by-name">{{ 'credentialManagement.searchLabelSubject' | translate | titlecase }}</mat-option>
         @for (type of identifierTypes(); track type) {
-          <mat-option [value]="'identifier:' + type">{{ identifierLabel(type) }}</mat-option>
+          <mat-option [value]="'identifier:' + type">{{ identifierOption(type) }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
