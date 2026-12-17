@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **EUD-402 — Representative certificates in the audit section**: the reason `CertificateRepresentative` (audit catalogue 2.6.0) shows its name instead of «Motivo desconocido».
+
 ## [3.14.0] - 2026-12-04
 
 ### Added
