@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **EUD-392 — Detail of the migrated (legacy) credentials**: a credential with an old type name (`LEARCredentialEmployee`, `LEARCredentialMachine`, `gx:LabelCredential`) shows the same fields and labels as a current one, read with the newest W3C version of its type that the tenant publishes. Before, it depended on the old versions enabled in the tenant: without them (`dome-dev2`), employee and machine showed a reduced set of fields and a label none; with them (`dome`), the mandator's serial number was missing. The old mandatee names (`first_name`, `last_name`, `emailAddress`) are read as well.
+- **EUD-392 — The type filter finds every version of the type**: it sends `all_versions` with the chosen entry, so the attestations issued with an earlier version, the migrated ones included, are listed with the current ones. From the platform tenant, where each version is chosen by its technical id, the filter stays exact. **Needs Issuer 3.19.0**: an earlier one rejects `all_versions` in the search.
 
 ## [3.15.0] - 2026-12-09
 

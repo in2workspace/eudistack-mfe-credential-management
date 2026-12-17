@@ -324,7 +324,9 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
   public onTypeFilterChange(values: string[]): void {
     const current = this.filters().entry;
     const chosen = values.find(value => value !== current) ?? (current && values.includes(current) ? current : null);
-    this.listState.setEntry(this.mode, chosen);
+    // A type is chosen by its name, whatever the version the process was issued with. The platform chooses by
+    // technical id (FR-15), each version apart, so there it is the exact one.
+    this.listState.setEntry(this.mode, chosen, !this.isPlatform());
   }
 
   /**

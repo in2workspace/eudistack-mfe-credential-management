@@ -55,6 +55,8 @@ export const ISSUANCE_PAGE_SIZE = 50;
 export interface IssuanceFilters {
   life_cycle_status?: readonly IssuanceLifeCycleStatus[];
   credential_configuration_id?: string;
+  /** Every version of the type and format of `credential_configuration_id`, which it needs; that exact one if missing. */
+  all_versions?: boolean;
   /** Only accepted from the platform tenant. */
   tenant?: string;
 }
@@ -68,6 +70,7 @@ export type IssuanceSearchCriterion =
 export type IssuanceSearchRequest = IssuanceSearchCriterion & {
   life_cycle_status?: IssuanceLifeCycleStatus[];
   credential_configuration_id?: string;
+  all_versions?: boolean;
   tenant?: string;
   limit: number;
   cursor?: string;

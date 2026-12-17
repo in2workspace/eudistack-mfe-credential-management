@@ -36,6 +36,9 @@ export class IssuanceQueryService {
     if (filters.credential_configuration_id) {
       params = params.set('credential_configuration_id', filters.credential_configuration_id);
     }
+    if (filters.all_versions) {
+      params = params.set('all_versions', true);
+    }
     if (filters.tenant) {
       params = params.set('tenant', filters.tenant);
     }
@@ -56,6 +59,9 @@ export class IssuanceQueryService {
     }
     if (filters.credential_configuration_id) {
       body.credential_configuration_id = filters.credential_configuration_id;
+    }
+    if (filters.all_versions) {
+      body.all_versions = true;
     }
     if (filters.tenant) {
       body.tenant = filters.tenant;
