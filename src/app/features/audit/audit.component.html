@@ -1,6 +1,9 @@
 <section class="audit" aria-labelledby="audit-title">
   <header class="audit__header">
-    <h1 id="audit-title">{{ "audit.title" | translate }}</h1>
+    <div class="audit__heading">
+      <h1 id="audit-title">{{ "audit.title" | translate }}</h1>
+      <a mat-stroked-button [routerLink]="homeRoute" id="audit-home">{{ "audit.denied.home" | translate }}</a>
+    </div>
     <p class="audit__description">{{ "audit.description" | translate }}</p>
   </header>
 
@@ -27,6 +30,18 @@
         [max]="todayValue"
         aria-describedby="audit-period-hint"
         (change)="onDateChange('to', $event)" />
+    </div>
+    <div class="audit__field audit__field--actor">
+      <label for="audit-actor">{{ "audit.filters.actor" | translate }}</label>
+      <input
+        id="audit-actor"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.maxlength]="actorIdMaxLength"
+        [placeholder]="'audit.filters.actorHint' | translate"
+        [value]="actorInput()"
+        (input)="onActorInput($event)" />
     </div>
     <button
       mat-flat-button
@@ -65,58 +80,100 @@
       }
     </div>
   } @else if (events().length > 0) {
-    <div class="audit__table-wrap">
-      <table class="audit__table" id="audit-table">
-        <caption class="audit__sr-only">{{ "audit.table.caption" | translate }}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{{ "audit.table.moment" | translate }}</th>
-            <th scope="col">{{ "audit.table.event" | translate }}</th>
-            <th scope="col">{{ "audit.table.result" | translate }}</th>
-            <th scope="col">{{ "audit.table.actor" | translate }}</th>
-            <th scope="col">{{ "audit.table.object" | translate }}</th>
-            <th scope="col" class="audit__organization">{{ "audit.table.organization" | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (event of events(); track event.event_id) {
-            @let object = resourceLabel(event.resource);
-            @let actorKind = actorKindKey(event.actor.kind);
-            <tr>
-              <td class="audit__moment">
-                <time [attr.datetime]="event.occurred_at">
-                  {{ event.occurred_at | localizedDate }} {{ event.occurred_at | localizedDate: 'time' }}
-                </time>
-              </td>
-              <td>{{ eventTypeKey(event.event_type) | translate }}</td>
-              <td>
-                <span class="audit__result" [attr.data-result]="event.result">
-                  {{ resultKey(event.result) | translate }}
-                </span>
-                @if (event.reason) {
-                  <span class="audit__sub">{{ reasonKey(event.reason) | translate }}</span>
-                }
-              </td>
-              <td>
-                {{ actorLabel(event.actor) }}
-                @if (actorKind) {
-                  <span class="audit__sub">{{ actorKind | translate }}</span>
-                }
-              </td>
-              <td>
-                @if (object.kindKey) {
-                  {{ object.kindKey | translate }}
-                } @else if (object.kind) {
-                  {{ object.kind }}
-                }
-                <span class="audit__sub audit__id" [attr.title]="object.id">{{ object.id }}</span>
-              </td>
-              <td class="audit__organization">{{ event.organization ?? "—" }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+    <!-- The type filter works over the events loaded, like the organization filter of the credential list -->
+    <div class="audit__toolbar">
+      <app-filter-dropdown
+        id="audit-types"
+        [label]="'audit.filters.types'"
+        [options]="typeOptions()"
+        [selected]="selectedTypes()"
+        [searchable]="true"
+        [searchPlaceholder]="'audit.filters.searchTypes'"
+        [showFooter]="true"
+        (selectionChange)="onTypesChange($event)">
+      </app-filter-dropdown>
+      @if (rows().length > 0) {
+        <p class="audit__count" id="audit-count" aria-live="polite">
+          {{ (nextCursor() ? "audit.resultsCountMore" : "audit.resultsCount") | translate: { count: rows().length } }}
+        </p>
+      }
     </div>
+    @if (rows().length > 0) {
+      <div class="audit__table-wrap">
+        <table class="audit__table" id="audit-table">
+          <caption class="audit__sr-only">{{ "audit.table.caption" | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ "audit.table.moment" | translate }}</th>
+              <th scope="col">{{ "audit.table.event" | translate }}</th>
+              <th scope="col">{{ "audit.table.result" | translate }}</th>
+              <th scope="col">{{ "audit.table.actor" | translate }}</th>
+              <th scope="col">{{ "audit.table.object" | translate }}</th>
+              <th scope="col" class="audit__organization">{{ "audit.table.organization" | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (event of rows(); track event.event_id) {
+              @let object = resourceLabel(event.resource);
+              @let actorKind = actorKindKey(event.actor.kind);
+              <tr>
+                <td class="audit__moment">
+                  <time [attr.datetime]="event.occurred_at">
+                    {{ event.occurred_at | localizedDate }} {{ event.occurred_at | localizedDate: 'time' }}
+                  </time>
+                </td>
+                <td>{{ eventTypeKey(event.event_type) | translate }}</td>
+                <td>
+                  <span class="audit__result" [attr.data-result]="event.result">
+                    {{ resultKey(event.result) | translate }}
+                  </span>
+                  @if (event.reason) {
+                    <span class="audit__sub">{{ reasonKey(event.reason) | translate }}</span>
+                  }
+                </td>
+                <td>
+                  <div class="audit__actor">
+                    <div>
+                      {{ actorLabel(event.actor) }}
+                      @if (actorKind) {
+                        <span class="audit__sub">{{ actorKind | translate }}</span>
+                      }
+                    </div>
+                    @if (canFilterByActor(event.actor)) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="audit__filter-actor"
+                        [attr.aria-label]="'audit.filters.byActor' | translate"
+                        [attr.title]="'audit.filters.byActor' | translate"
+                        [disabled]="loading()"
+                        (click)="filterByActor(event.actor)">
+                        <mat-icon aria-hidden="true" fontIcon="filter_alt"></mat-icon>
+                      </button>
+                    }
+                  </div>
+                </td>
+                <td>
+                  @if (object.kindKey) {
+                    {{ object.kindKey | translate }}
+                  } @else if (object.kind) {
+                    {{ object.kind }}
+                  }
+                  <span class="audit__sub audit__id" [attr.title]="object.id">{{ object.id }}</span>
+                </td>
+                <td class="audit__organization">{{ event.organization ?? "—" }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (emptyInLoaded()) {
+      <div class="audit__state" id="audit-empty-in-loaded" aria-live="polite">
+        <p>{{ "audit.emptyInLoaded" | translate }}</p>
+      </div>
+    } @else {
+      <ng-container *ngTemplateOutlet="emptyFiltered" />
+    }
 
     @if (nextCursor()) {
       <button
@@ -130,13 +187,31 @@
       </button>
     }
   } @else if (searched() && !error()) {
-    <div class="audit__state" id="audit-empty">
-      <p>{{ "audit.empty" | translate }}</p>
-      <button mat-stroked-button type="button" id="audit-change-period-btn" (click)="changePeriod()">
-        {{ "audit.change-period" | translate }}
+    @if (filtered()) {
+      <ng-container *ngTemplateOutlet="emptyFiltered" />
+    } @else {
+      <div class="audit__state" id="audit-empty">
+        <p>{{ "audit.empty" | translate }}</p>
+        <button mat-stroked-button type="button" id="audit-change-period-btn" (click)="changePeriod()">
+          {{ "audit.change-period" | translate }}
+        </button>
+      </div>
+    }
+  }
+
+  <ng-template #emptyFiltered>
+    <div class="audit__state" id="audit-empty-filtered">
+      <p>{{ "audit.emptyFiltered" | translate }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        id="audit-clear-filters-btn"
+        [disabled]="loading()"
+        (click)="clearFilters()">
+        {{ "audit.clearFilters" | translate }}
       </button>
     </div>
-  }
+  </ng-template>
 
   <p class="audit__footer" id="audit-footer">{{ "audit.footer" | translate }}</p>
 </section>

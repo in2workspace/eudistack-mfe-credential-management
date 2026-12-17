@@ -1,5 +1,5 @@
 <section class="audit-denied" aria-labelledby="audit-denied-title">
   <h1 id="audit-denied-title">{{ "audit.denied.title" | translate }}</h1>
   <p role="alert" id="audit-denied-message">{{ "audit.denied.message" | translate }}</p>
-  <a mat-stroked-button routerLink="/home" id="audit-denied-home">{{ "audit.denied.home" | translate }}</a>
+  <a mat-stroked-button [routerLink]="homeRoute" id="audit-denied-home">{{ "audit.denied.home" | translate }}</a>
 </section>

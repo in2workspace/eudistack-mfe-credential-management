@@ -1,47 +1,80 @@
 /**
- * Event types, results and reasons of the audit event catalogue 2.4.0 (`catalogo-eventos.yaml`).
- * Each one has a translation under `audit.eventType.*`, `audit.result.*` and `audit.reason.*`, so the
- * section never shows a catalogue code; `audit-translations.spec.ts` keeps the two in step.
+ * Categories, event types, results and reasons of the audit event catalogue 2.5.0 (`catalogo-eventos.yaml`
+ * of EUD-329), copied by hand with each catalogue version (design EUD-331 AD-1, AD-2). The categories only mirror
+ * the catalogue: the section does not show them. Types, results and reasons have a translation under
+ * `audit.eventType.*`, `audit.result.*` and `audit.reason.*`, so the section never shows a catalogue code;
+ * `audit-translations.spec.ts` keeps the constants and the language files in step, but cannot tell that a type of
+ * the catalogue is missing here.
  */
-export const AUDIT_EVENT_TYPES = [
-  'IssuanceRequested',
-  'CredentialOfferSent',
-  'IssuanceCompleted',
-  'IssuanceAttemptFailed',
-  'ConsentRecorded',
-  'AttributeVerificationEvidence',
-  'WalletNotificationReceived',
-  'Revocation',
-  'IssuanceWithdrawn',
-  'IssuanceArchived',
-  'IssuanceQueried',
-  'IssuanceDetailAccessed',
-  'StatusListCreated',
-  'StatusEntryChanged',
-  'StatusListPublished',
-  'SignatureRequested',
-  'SigningConfigurationChanged',
-  'AttestationTypeChanged',
-  'CatalogEntryChanged',
-  'AuthorizationDecision',
-  'PresentationVerification',
-  'IamSessionEstablished',
-  'CertificateAuthentication',
-  'SystemAuthenticated',
-  'OidcClientRoleDeclared',
-  'ExternalSystemAccess',
-  'DatabaseAccess',
-  'SecretAccess',
-  'ConfigurationChange',
-  'ConfigurationRead',
-  'EvidenceStoreAccess',
-  'AuditAdministration',
-  'AccessAuthentication',
-  'AuditTrailQueried',
-  'AuditEventsArchived',
-  'AuditEventRejected',
-  'AuditWriteDenied'
-] as const;
+export const AUDIT_EVENT_CATEGORIES = [
+  {
+    category: 'issuance',
+    types: [
+      'IssuanceRequested',
+      'CredentialOfferSent',
+      'IssuanceCompleted',
+      'IssuanceAttemptFailed',
+      'ConsentRecorded',
+      'AttributeVerificationEvidence',
+      'WalletNotificationReceived'
+    ]
+  },
+  { category: 'lifecycle', types: ['Revocation', 'IssuanceWithdrawn', 'IssuanceArchived'] },
+  { category: 'issuance_queries', types: ['IssuanceQueried', 'IssuanceDetailAccessed'] },
+  { category: 'status_lists', types: ['StatusListCreated', 'StatusEntryChanged', 'StatusListPublished'] },
+  { category: 'signing', types: ['SignatureRequested', 'SigningConfigurationChanged'] },
+  { category: 'configuration', types: ['AttestationTypeChanged', 'CatalogEntryChanged'] },
+  { category: 'authorization', types: ['AuthorizationDecision'] },
+  {
+    category: 'verification',
+    types: [
+      'PresentationVerification',
+      'IamSessionEstablished',
+      'CertificateAuthentication',
+      'SystemAuthenticated',
+      'OidcClientRoleDeclared'
+    ]
+  },
+  { category: 'third_party_access', types: ['ExternalSystemAccess'] },
+  {
+    category: 'infrastructure_access',
+    types: [
+      'DatabaseAccess',
+      'SecretAccess',
+      'ConfigurationChange',
+      'ConfigurationRead',
+      'EvidenceStoreAccess',
+      'AuditAdministration',
+      'AccessAuthentication'
+    ]
+  },
+  {
+    category: 'audit',
+    types: ['AuditTrailQueried', 'AuditEventsArchived', 'AuditEventRejected', 'AuditWriteDenied']
+  },
+  {
+    category: 'issuance_portal',
+    types: [
+      'JourneyStarted',
+      'JourneyStepReached',
+      'JourneyCompleted',
+      'JourneyEnded',
+      'JourneyWithdrawn',
+      'PortalIssuanceRequested',
+      'OfferRenewalRequested',
+      'IssuanceRequestSaved',
+      'OnboardingTicketRequested',
+      'EmailVerificationCodeRequested',
+      'EmailVerificationCodeChecked',
+      'EntitlementChecked',
+      'RequestDataDisputed',
+      'SupportIncidentDelivered'
+    ]
+  }
+] as const satisfies readonly { category: string; types: readonly string[] }[];
+
+/** Every event type of the catalogue, in catalogue order. */
+export const AUDIT_EVENT_TYPES: readonly string[] = AUDIT_EVENT_CATEGORIES.flatMap(({ types }) => types);
 
 export const AUDIT_RESULTS = [
   'Success',
@@ -89,6 +122,8 @@ export const AUDIT_REASONS = [
   'DatabaseObjectNotFound',
   'DatabasePermissionMissing',
   'DatabasePolicyDenied',
+  'DeliveryFailed',
+  'EmailUnavailable',
   'ErrorResponse',
   'EventIdConflict',
   'EventNotFound',
@@ -96,12 +131,14 @@ export const AUDIT_REASONS = [
   'EvidencePermissionMissing',
   'EvidencePolicyDenied',
   'EvidenceStoreError',
+  'ExpiredCode',
   'HolderBindingNotVerified',
   'HolderDeclined',
   'IdentityDisabled',
   'InternalError',
   'InvalidAttestation',
   'InvalidCertificate',
+  'InvalidCode',
   'InvalidConfiguration',
   'InvalidCredential',
   'InvalidEvent',
@@ -123,8 +160,13 @@ export const AUDIT_REASONS = [
   'MailDeliveryFailed',
   'MultiFactorRequired',
   'NoActiveConfiguration',
+  'NoAvailableRequests',
+  'NoRequests',
+  'NotCreated',
+  'NotFound',
   'NotRevocable',
   'OidcClientNotRegistered',
+  'OnboardingFailed',
   'OutOfScope',
   'PermissionMissing',
   'PlatformTenantReadOnly',
@@ -132,8 +174,11 @@ export const AUDIT_REASONS = [
   'PowerMissing',
   'ProviderUnavailable',
   'PublicationFailed',
+  'Rejected',
   'RequestExpired',
+  'RequestSaved',
   'RequiredAttributesNotDisclosed',
+  'ResendTooSoon',
   'RevocationStatusUnavailable',
   'SecretDenialUnspecified',
   'SecretNotFound',
@@ -143,11 +188,16 @@ export const AUDIT_REASONS = [
   'SigningFailed',
   'SourceNotTrusted',
   'StatusListUnavailable',
+  'SystemTokenUnavailable',
   'TenantMismatch',
   'TenantNotResolved',
   'Timeout',
   'TokenIssuanceFailed',
+  'TooManyAttempts',
+  'TooManyCodes',
+  'TooManyRequests',
   'TrustListUnavailable',
+  'Unavailable',
   'UnknownAttestationType',
   'UnknownEventType',
   'UnknownIdentifierType',

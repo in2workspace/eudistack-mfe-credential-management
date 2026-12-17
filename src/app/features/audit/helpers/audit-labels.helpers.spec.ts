@@ -1,7 +1,35 @@
-import { AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS } from '../constants/audit-catalogue.constants';
-import { actorKindKey, actorLabel, eventTypeKey, reasonKey, resourceLabel, resultKey } from './audit-labels.helpers';
+import {
+  AUDIT_EVENT_CATEGORIES, AUDIT_EVENT_TYPES, AUDIT_REASONS, AUDIT_RESULTS
+} from '../constants/audit-catalogue.constants';
+import {
+  actorKindKey, actorLabel, eventTypeKey, reasonKey, resourceLabel, resultKey
+} from './audit-labels.helpers';
 
 describe('audit label helpers', () => {
+
+  // Catalogue 2.5.0 (design EUD-331 AD-1, AD-2): 12 categories in catalogue order, every type in one of them.
+  describe('catalogue 2.5.0', () => {
+    it('has the 12 categories of the catalogue, in its order', () => {
+      expect(AUDIT_EVENT_CATEGORIES.map(({ category }) => category)).toEqual([
+        'issuance', 'lifecycle', 'issuance_queries', 'status_lists', 'signing', 'configuration', 'authorization',
+        'verification', 'third_party_access', 'infrastructure_access', 'audit', 'issuance_portal'
+      ]);
+    });
+
+    it('lists every type once, derived from the categories', () => {
+      expect(AUDIT_EVENT_TYPES).toHaveLength(51);
+      expect(new Set(AUDIT_EVENT_TYPES).size).toBe(AUDIT_EVENT_TYPES.length);
+    });
+
+    it('has the 14 types of the issuance portal and their reasons', () => {
+      const portal = AUDIT_EVENT_CATEGORIES.find(({ category }) => category === 'issuance_portal');
+
+      expect(portal?.types).toHaveLength(14);
+      expect(eventTypeKey('EmailVerificationCodeChecked')).toBe('audit.eventType.EmailVerificationCodeChecked');
+      expect(reasonKey('TooManyAttempts')).toBe('audit.reason.TooManyAttempts');
+      expect(AUDIT_REASONS).toHaveLength(122);
+    });
+  });
 
   describe('catalogue codes', () => {
     it.each(AUDIT_EVENT_TYPES)('keys the event type %s under audit.eventType', type => {

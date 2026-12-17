@@ -26,7 +26,8 @@ describe('AuditAccessDeniedComponent', () => {
   it('offers a way back to the start page', () => {
     const home = fixture.nativeElement.querySelector('#audit-denied-home') as HTMLAnchorElement;
 
-    expect(home.getAttribute('href')).toBe('/home');
+    // The page the portal opens after signing in: `/home` is the sign-in page.
+    expect(home.getAttribute('href')).toBe('/organization/credentials');
     expect(home.textContent).toContain('audit.denied.home');
   });
 });

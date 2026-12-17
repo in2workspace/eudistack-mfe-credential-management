@@ -22,7 +22,7 @@ export function toAuditErrorMessage(error: unknown): AuditErrorMessage {
     case 'period_archived':
       return { key: 'audit.error.period_archived', sessionExpired: false };
     case 'BAD_REQUEST':
-      return { key: 'audit.error.bad_request', sessionExpired: false };
+      return isPeriodError(response) ? { key: 'audit.error.bad_request', sessionExpired: false } : GENERIC;
     case 'insufficient_permission':
     case 'tenant_mismatch':
     case 'tenant_not_resolved':
@@ -35,6 +35,19 @@ export function toAuditErrorMessage(error: unknown): AuditErrorMessage {
     default:
       return fromStatus(response);
   }
+}
+
+const PERIOD_FIELDS = new Set(['from', 'to']);
+
+/**
+ * The API answers `BAD_REQUEST` for the period, for any other parameter (`actor_id`, `limit`…) and for a cursor
+ * that does not belong to the query. Only `violations[].field` tells them apart (design EUD-331 §8): the message
+ * about the period is for a violation of `from` or `to`; anything else, `unknown_event_type` included, is generic.
+ */
+function isPeriodError(response: HttpErrorResponse): boolean {
+  const violations: unknown = response.error?.violations;
+  return Array.isArray(violations)
+    && violations.some(violation => PERIOD_FIELDS.has(String((violation as { field?: unknown } | null)?.field)));
 }
 
 function fromStatus(response: HttpErrorResponse | null): AuditErrorMessage {

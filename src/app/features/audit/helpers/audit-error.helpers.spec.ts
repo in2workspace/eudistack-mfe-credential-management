@@ -4,12 +4,14 @@ import { toAuditErrorMessage } from './audit-error.helpers';
 const problem = (type: string, status: number, headers?: Record<string, string>): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: { type }, headers: new HttpHeaders(headers) });
 
+const badRequest = (violations?: unknown): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 400, error: { type: 'BAD_REQUEST', violations } });
+
 // The table of PRD EUD-331 §5: what the API answers, and the message the auditor reads.
 describe('toAuditErrorMessage', () => {
 
   it.each([
     ['period_archived', 409, 'audit.error.period_archived'],
-    ['BAD_REQUEST', 400, 'audit.error.bad_request'],
     ['insufficient_permission', 403, 'audit.error.no_access'],
     ['tenant_mismatch', 403, 'audit.error.no_access'],
     ['tenant_not_resolved', 403, 'audit.error.no_access'],
@@ -23,6 +25,33 @@ describe('toAuditErrorMessage', () => {
     expect(toAuditErrorMessage(problem('invalid_token', 401)).sessionExpired).toBe(true);
     expect(toAuditErrorMessage(problem('authentication_error', 401)).sessionExpired).toBe(true);
     expect(toAuditErrorMessage(problem('insufficient_permission', 403)).sessionExpired).toBe(false);
+  });
+
+  // A 400 is about the period only when the API says so in violations[].field (design §8, AC-11).
+  describe('400', () => {
+    it.each(['from', 'to'])('explains the period for a violation of %s', field => {
+      expect(toAuditErrorMessage(badRequest([{ field, message: 'The period must not exceed 31 days' }])).key)
+        .toBe('audit.error.bad_request');
+    });
+
+    it('explains the period when one of several violations is of the period', () => {
+      expect(toAuditErrorMessage(badRequest([{ field: 'actor_id', message: 'm' }, { field: 'to', message: 'm' }])).key)
+        .toBe('audit.error.bad_request');
+    });
+
+    it.each([
+      ['another parameter', [{ field: 'actor_id', message: 'actor_id must not exceed 200 characters' }]],
+      ['a cursor of another query', [{ field: 'cursor', message: 'The cursor does not belong to this query' }]],
+      ['no violations', undefined],
+      ['empty violations', []],
+      ['violations that are not objects', ['from', null]],
+    ])('shows the generic message for %s', (_, violations) => {
+      expect(toAuditErrorMessage(badRequest(violations)).key).toBe('audit.error.generic');
+    });
+
+    it('shows the generic message for an event type the API does not know', () => {
+      expect(toAuditErrorMessage(problem('unknown_event_type', 400)).key).toBe('audit.error.generic');
+    });
   });
 
   describe('rate_limited', () => {

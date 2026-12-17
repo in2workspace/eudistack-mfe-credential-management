@@ -14,9 +14,12 @@ const flatten = (dictionary: Dictionary, prefix = ''): Record<string, string> =>
 // A one-word code ("Revocation", "Denied", "Timeout") is also its English name; a code in CamelCase never is.
 const isCompound = (code: string): boolean => /[a-z][A-Z]/.test(code);
 
-// FR-07: the section shows catalogue types, results and reasons by their translated name, in Spanish and in
-// English, and never by the catalogue code. These specs keep the catalogue constants and the files in step.
-describe.each(['es', 'en'])('audit translations (%s)', language => {
+// The languages of the portal (design EUD-331 AD-6): the whole section is in each of them.
+const LANGUAGES = ['es', 'en', 'ca', 'fi'];
+
+// FR-07: the section shows catalogue types, results and reasons by their translated name, and never by
+// the catalogue code. These specs keep the catalogue constants and the files in step.
+describe.each(LANGUAGES)('audit translations (%s)', language => {
   const texts = flatten(load(language));
 
   it.each(AUDIT_EVENT_TYPES)('translates the event type %s', type => {
@@ -50,6 +53,8 @@ describe.each(['es', 'en'])('audit translations (%s)', language => {
     [
       'navbar.menu.audit',
       'audit.empty',
+      'audit.emptyFiltered',
+      'audit.clearFilters',
       'audit.footer',
       'audit.error.period_archived',
       'audit.error.bad_request',
@@ -58,6 +63,27 @@ describe.each(['es', 'en'])('audit translations (%s)', language => {
       'audit.error.rate_limited',
       'audit.error.generic',
     ].forEach(key => expect(texts[key]).toBeTruthy());
+  });
+
+  // The type filter is the dropdown of the organization filter of the credential list, so its own texts too.
+  it('has the texts of the type filter, its dropdown and its empty state', () => {
+    [
+      'audit.filters.types',
+      'audit.filters.searchTypes',
+      'audit.emptyInLoaded',
+      'filters.selectAnOption',
+      'filters.clearFilter',
+      'filters.labelWithCount',
+      'filters.close',
+      'filters.confirm',
+      'filters.noOptions',
+    ].forEach(key => expect(texts[key]).toBeTruthy());
+  });
+
+  // FR-12: how many events are loaded, and whether there are more.
+  it('counts the events loaded, with and without more to load', () => {
+    expect(texts['audit.resultsCount']).toContain('{{count}}');
+    expect(texts['audit.resultsCountMore']).toContain('{{count}}+');
   });
 
   it('tells how many seconds to wait in the rate-limit message', () => {
@@ -70,21 +96,20 @@ describe.each(['es', 'en'])('audit translations (%s)', language => {
   });
 });
 
-describe('audit translations, both languages', () => {
-  it('have the same keys', () => {
-    const spanish = Object.keys(flatten(load('es'))).filter(key => key.startsWith('audit.')).sort();
-    const english = Object.keys(flatten(load('en'))).filter(key => key.startsWith('audit.')).sort();
+// Spanish is the reference: every other language has exactly its audit keys, with the same parameters.
+describe.each(LANGUAGES.filter(language => language !== 'es'))('audit translations, %s against es', language => {
+  const spanish = flatten(load('es'));
+  const other = flatten(load(language));
+  const auditKeys = (texts: Record<string, string>) => Object.keys(texts).filter(key => key.startsWith('audit.')).sort();
+  const parameters = (text: string) => (text.match(/{{\s*\w+\s*}}/g) ?? []).sort();
 
-    expect(spanish).toEqual(english);
+  it('has the same keys', () => {
+    expect(auditKeys(other)).toEqual(auditKeys(spanish));
   });
 
-  it('use the same interpolation parameters in each text', () => {
-    const spanish = flatten(load('es'));
-    const english = flatten(load('en'));
-    const parameters = (text: string) => (text.match(/{{\s*\w+\s*}}/g) ?? []).sort();
-
-    Object.keys(spanish).filter(key => key.startsWith('audit.')).forEach(key => {
-      expect(parameters(spanish[key])).toEqual(parameters(english[key]));
+  it('uses the same interpolation parameters in each text', () => {
+    auditKeys(spanish).forEach(key => {
+      expect(parameters(other[key])).toEqual(parameters(spanish[key]));
     });
   });
 });

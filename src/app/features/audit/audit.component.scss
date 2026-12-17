@@ -12,6 +12,29 @@
   margin: 0 auto;
   padding: 1.5rem;
 
+  &__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  // Type filter and count, over the events loaded.
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  &__count {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-secondary, #6B7280);
+  }
+
   &__description {
     color: var(--text-secondary, #6B7280);
     margin: 0 0 1.5rem;
@@ -37,6 +60,17 @@
       border-radius: 4px;
       font: inherit;
     }
+  }
+
+  &__field--actor {
+    min-width: 16rem;
+  }
+
+  &__actor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
   }
 
   &__hint {

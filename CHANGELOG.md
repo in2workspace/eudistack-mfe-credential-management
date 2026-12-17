@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **EUD-402 — Representative certificates in the audit section**: the reason `CertificateRepresentative` (audit catalogue 2.6.0) shows its name instead of «Motivo desconocido».
 
+## [3.15.0] - 2026-12-09
+
+### Added
+- **EUD-398 — Audit filters by actor and event types**: the "Auditoría" section filters by "Actor" (exact identifier, typed or taken from a row with "Filtrar por este actor"), which the audit API resolves (`actor_id`) with the period in one request sent with "Consultar"; the row button queries at once with the period on screen. "Tipos de evento" works like the "ID de organización" filter of the credential list: the same dropdown, with a search box and "Cerrar"/"Confirmar", offers only the types of the events loaded (and the ones chosen), by their translated name, and hides the other rows in the browser, without asking the API. The next page and a new period keep the filters, and an answer to an earlier query is dropped.
+- **EUD-398 — Count, empty state of the filters and "Ir al inicio"**: the listing tells how many events are shown ("N eventos", "N+ eventos" while there are more); filters without matches show "No hay eventos que cumplan los filtros en este periodo." with "Quitar filtros", or, when the chosen types hide every event loaded and there are more pages, that nothing loaded is of those types; the header links to the start page of the portal (`/organization/credentials`).
+- **EUD-398 — Audit in Catalan and Finnish**: the whole section and its menu entry.
+
+### Changed
+- **EUD-398 — Audit event catalogue 2.5.0**: the 14 event types and 17 reasons of the issuance portal, which were shown as "Evento desconocido" and "Motivo desconocido".
+- **EUD-398 — "Ir al inicio" of the access denied notice**: it leads to the start page of the portal (`/organization/credentials`) instead of `/home`, the sign-in page.
+- **EUD-398 — Error 400 of the audit API**: the message about the period only when the API rejects the period (`from`, `to`); any other 400 shows the generic message.
+
 ## [3.14.0] - 2026-12-04
 
 ### Added
