@@ -163,6 +163,75 @@ describe('FilterDropdownComponent', () => {
       expect(emitted).toEqual([['a'], ['a', 'b'], ['b']]);
     });
 
+    it('has no single-choice hint while several options can be chosen', () => {
+      open();
+
+      expect(panel()!.hasAttribute('aria-describedby')).toBe(false);
+      expect(document.querySelector('.filter-dropdown-content .cdk-visually-hidden')).toBeNull();
+    });
+
+    describe('single-choice mode', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('multiple', false);
+        fixture.componentRef.setInput('options', [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+          { value: 'c', label: 'C' },
+        ]);
+        fixture.detectChanges();
+        open();
+      });
+
+      function click(index: number): void {
+        checkboxInputs()[index].click();
+        fixture.detectChanges();
+      }
+
+      it('replaces the ticked option with the one ticked next, emitting each choice', () => {
+        click(0);
+        expect(checkboxInputs().map(i => i.checked)).toEqual([true, false, false]);
+
+        click(2);
+        expect(checkboxInputs().map(i => i.checked)).toEqual([false, false, true]);
+
+        expect(emitted).toEqual([['a'], ['c']]);
+      });
+
+      it('leaves none ticked when the ticked option is clicked again', () => {
+        click(1);
+        click(1);
+
+        expect(checkboxInputs().map(i => i.checked)).toEqual([false, false, false]);
+        expect(emitted).toEqual([['b'], []]);
+      });
+
+      it('replaces the applied option, not only one ticked in this opening', () => {
+        triggerButton().click(); // close
+        fixture.componentRef.setInput('selected', ['a']);
+        fixture.detectChanges();
+        open();
+
+        click(1);
+
+        expect(checkboxInputs().map(i => i.checked)).toEqual([false, true, false]);
+        expect(emitted).toEqual([['b']]);
+      });
+
+      it('tells screen readers that only one option can be chosen', () => {
+        const hintId = panel()!.getAttribute('aria-describedby');
+
+        expect(hintId).toBeTruthy();
+        const hint = document.getElementById(hintId!);
+        expect(hint?.textContent!.trim()).toBe('filters.singleChoiceHint');
+        expect(hint?.classList).toContain('cdk-visually-hidden');
+      });
+
+      it('keeps the checkbox look and focuses the first option on open', () => {
+        expect(checkboxInputs()).toHaveLength(3);
+        expect(document.activeElement).toBe(checkboxInputs()[0]);
+      });
+    });
+
     it('filters options by the search term, case-insensitively', () => {
       fixture.componentRef.setInput('searchable', true);
       fixture.componentRef.setInput('options', [

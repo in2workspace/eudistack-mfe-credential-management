@@ -718,6 +718,7 @@
     "custom": "Custom"
   },
   "filters": {
+    "singleChoiceHint": "Only one option can be selected",
     "selectAnOption": "Select an option",
     "clearAll": "Clear all",
     "clearFilter": "Clear filter: {{filter}}",

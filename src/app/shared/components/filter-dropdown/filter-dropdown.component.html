@@ -47,8 +47,12 @@
   <dialog open class="filter-dropdown-content"
        [id]="panelId"
        [attr.aria-label]="label() | translate"
+       [attr.aria-describedby]="multiple() ? null : singleChoiceHintId"
        [class.filter-dropdown-content--wide]="showFooter()"
        (keydown)="onPanelKeydown($event)">
+    @if (!multiple()) {
+      <span class="cdk-visually-hidden" [id]="singleChoiceHintId">{{ 'filters.singleChoiceHint' | translate }}</span>
+    }
     @if (searchable()) {
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-dropdown-search">
         <input

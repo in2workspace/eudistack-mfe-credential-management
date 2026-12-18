@@ -32,6 +32,10 @@ let nextPanelId = 0;
  *   indistinguishable from an accidental outside click.
  * - true (Organization): toggles only mutate a local draft; Confirm emits it and
  *   closes, Close discards the draft and reverts to the last applied selection.
+ *
+ * `multiple` (true by default) lets several options be ticked at once. With false (Type, whose API
+ * takes one catalogue entry per request) ticking an option unticks the one before and ticking the
+ * ticked one again leaves none; the panel tells screen readers that only one can be chosen.
  */
 @Component({
   selector: 'app-filter-dropdown',
@@ -59,10 +63,13 @@ export class FilterDropdownComponent {
   public readonly searchPlaceholder = input('');
   /** true = Organization mode (search + Close/Confirm + count badge). false = live filtering (Type/Status). */
   public readonly showFooter = input(false);
+  /** false = one option at most: ticking another replaces it, ticking the same one again clears it. */
+  public readonly multiple = input(true);
   /** Live mode: emitted on every toggle. Footer mode: emitted only on Confirm. */
   public readonly selectionChange = output<string[]>();
 
   protected readonly panelId = `filter-dropdown-panel-${nextPanelId++}`;
+  protected readonly singleChoiceHintId = `${this.panelId}-single-choice`;
   protected readonly panelPositions = PANEL_POSITIONS;
   protected readonly isOpen = signal(false);
   protected readonly draft = signal<string[]>([]);
@@ -112,13 +119,17 @@ export class FilterDropdownComponent {
   }
 
   protected toggle(value: string): void {
-    const current = new Set(this.draft());
-    if (current.has(value)) {
-      current.delete(value);
+    if (this.multiple()) {
+      const current = new Set(this.draft());
+      if (current.has(value)) {
+        current.delete(value);
+      } else {
+        current.add(value);
+      }
+      this.draft.set([...current]);
     } else {
-      current.add(value);
+      this.draft.set(this.draft().includes(value) ? [] : [value]);
     }
-    this.draft.set([...current]);
 
     if (!this.showFooter()) {
       this.selectionChange.emit(this.draft());

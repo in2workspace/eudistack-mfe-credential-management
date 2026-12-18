@@ -198,6 +198,15 @@ describe('CredentialManagementComponent', () => {
       expect(el('.table-container')).toBeNull();
     });
 
+    it('makes only the type filter single-choice; the state and organization filters stay multiple', () => {
+      const multiple = (id: string): boolean =>
+        fixture.debugElement.query(By.css(`app-filter-dropdown#${id}`)).componentInstance.multiple();
+
+      expect(multiple('type-filter')).toBe(false);
+      expect(multiple('status-filter')).toBe(true);
+      expect(multiple('organization-filter')).toBe(true);
+    });
+
     it('shows the columns it had before the query API, in the order of the API', () => {
       answer({ issuances: [summary({ id: 'b', subject: 'Zoe', created: '2026-01-01T00:00:00Z' }), summary({ id: 'a', subject: 'Ana', created: '2026-06-01T00:00:00Z' })], next_cursor: null });
 
@@ -357,7 +366,7 @@ describe('CredentialManagementComponent', () => {
       expect(calls).toHaveLength(requests);
     });
 
-    it('sends the type to the API as one catalogue entry, the last one chosen (AC-03)', () => {
+    it('sends the type to the API as one catalogue entry, the one chosen (AC-03)', () => {
       expect(component.typeOptions()).toEqual(component.entryOptions());
 
       component.onTypeFilterChange(['doctor.sd.1']);
@@ -366,8 +375,9 @@ describe('CredentialManagementComponent', () => {
       expect(calls[calls.length - 1].cursor).toBeUndefined();
       expect(component.selectedTypes()).toEqual(['doctor.sd.1']);
 
-      component.onTypeFilterChange(['doctor.sd.1', 'label.w3c.1']);
+      component.onTypeFilterChange(['label.w3c.1']);
       expect(calls[calls.length - 1].filters.credential_configuration_id).toBe('label.w3c.1');
+      expect(calls[calls.length - 1].filters.all_versions).toBe(true);
       expect(component.selectedTypes()).toEqual(['label.w3c.1']);
 
       component.onTypeFilterChange([]);
