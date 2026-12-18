@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **EUD-411 — The audit event type filter only looked at the events loaded**: "Tipos de evento" is now resolved by the audit API over the whole period (`event_type`, comma separated), also for the next page, instead of hiding rows in the browser. The same dropdown offers every type of the catalogue (51 types) by its translated name, in alphabetical order, and stays on screen while loading, on error and with no results. "Confirmar" and clearing the filter query at once with the period, actor and types on screen, even with another request on its way (the latest wins); with an invalid period the choice is kept for the next query. "Filtrar por este actor" keeps the types of the active query and "Quitar filtros" queries without actor nor types. The notice "No hay eventos de esos tipos en lo cargado" is gone.
+
 ## [3.16.1] - 2026-12-18
 
 ### Fixed
