@@ -583,32 +583,52 @@ describe('AuditComponent', () => {
       });
     });
 
-    // ac AC-06: it never disappears, so a choice without results can always be changed.
+    // ac AC-06: it never disappears, and it can be opened, chosen from and confirmed in every state.
     describe('the dropdown', () => {
-      it('is there while the first page is on its way', () => {
-        auditEvents.list.mockReturnValue(new Subject<AuditEventsPage>().asObservable());
-        fixture = TestBed.createComponent(AuditComponent);
-        fixture.detectChanges();
-
-        expect(element().querySelector('#audit-skeleton')).not.toBeNull();
-        expect(element().querySelector('#audit-types')).not.toBeNull();
-      });
-
-      it('is there when the API fails', async () => {
-        auditEvents.list.mockReturnValue(failsLater(problem('rate_limited', 429)));
+      it('can be used while the first page is on its way, whose answer is then dropped', async () => {
+        const firstPage = new Subject<AuditEventsPage>();
+        auditEvents.list
+          .mockReturnValueOnce(firstPage.asObservable())
+          .mockReturnValueOnce(of(page([event('later', { event_type: 'Revocation' })])));
         await open();
+        expect(element().querySelector('#audit-skeleton')).not.toBeNull();
+
+        await chooseTypes('Revocation');
+        firstPage.next(page([event('earlier')], 'cursor-old'));
+        firstPage.complete();
         await settle();
 
-        expect(element().querySelector('#audit-error')).not.toBeNull();
-        expect(element().querySelector('#audit-types')).not.toBeNull();
+        expect(auditEvents.list).toHaveBeenCalledTimes(2);
+        expect(lastQuery().eventTypes).toEqual(['Revocation']);
+        expect(rows().map(row => row.textContent)).toEqual([expect.stringContaining('i-later')]);
+        expect(element().querySelector('#audit-next-btn')).toBeNull();
       });
 
-      it('is there when the period has no events', async () => {
+      it('can be used when the API fails', async () => {
+        auditEvents.list
+          .mockReturnValueOnce(failsLater(problem('rate_limited', 429)))
+          .mockReturnValueOnce(of(page([event('later', { event_type: 'Revocation' })])));
+        await open();
+        await settle();
+        expect(element().querySelector('#audit-error')).not.toBeNull();
+
+        await chooseTypes('Revocation');
+
+        expect(auditEvents.list).toHaveBeenCalledTimes(2);
+        expect(lastQuery().eventTypes).toEqual(['Revocation']);
+        expect(element().querySelector('#audit-error')).toBeNull();
+        expect(rows()).toHaveLength(1);
+      });
+
+      it('can be used when the period has no events', async () => {
         auditEvents.list.mockReturnValue(of(page([])));
         await open();
-
         expect(element().querySelector('#audit-empty')).not.toBeNull();
-        expect(element().querySelector('#audit-types')).not.toBeNull();
+
+        await chooseTypes('Revocation');
+
+        expect(auditEvents.list).toHaveBeenCalledTimes(2);
+        expect(lastQuery().eventTypes).toEqual(['Revocation']);
       });
     });
 
@@ -687,7 +707,7 @@ describe('AuditComponent', () => {
       await clearTypes();
 
       expect(auditEvents.list).toHaveBeenCalledTimes(3);
-      expect(lastQuery()).toEqual({ period: lastQuery().period, actorId: 'u-1' });
+      expect(lastQuery()).toEqual({ period: auditEvents.list.mock.calls[1][0].period, actorId: 'u-1' });
       expect(lastQuery().eventTypes).toBeUndefined();
       expect(chosenCount()).toBeUndefined();
     });
@@ -790,7 +810,8 @@ describe('AuditComponent', () => {
       (rows()[0].querySelector('.audit__filter-actor') as HTMLButtonElement).click();
       await settle();
 
-      expect(lastQuery()).toEqual({ period: lastQuery().period, actorId: 'u-1', eventTypes: ['Revocation'] });
+      const active = auditEvents.list.mock.calls[1][0];
+      expect(lastQuery()).toEqual({ period: active.period, actorId: 'u-1', eventTypes: ['Revocation'] });
       expect(chosenCount()).toBe('1');
     });
 
