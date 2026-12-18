@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.16.1] - 2026-12-18
 
 ### Fixed
-- **The credential type filter is single-choice**: while its panel was open it let several types be ticked, but the list was filtered by the last one only (the API takes one catalogue entry per request, EUD-303 AC-03), and on reopening only that one was ticked. Ticking a type now unticks the one before, and ticking the ticked one again leaves every type. `app-filter-dropdown` gets the `multiple` input (true by default), so the state and organization filters do not change; in single-choice mode the panel keeps its checkboxes and tells screen readers that only one option can be chosen (`filters.singleChoiceHint`, in es, en, ca and fi). The request to the API, `all_versions` included, does not change.
+- **The credential type filter is single-choice**: its checkboxes let several types be ticked, but the list was filtered by the last one only (the API takes one catalogue entry per request, EUD-303 AC-03), and on reopening only that one was ticked. It now offers radio buttons headed by «All types», which stands for no filter; the chip's clear button still takes the filter off. `app-filter-dropdown` gets the `multiple` input (true by default) and `allOptionLabel`, so the state and organization filters keep their checkboxes. The radio group is one tab stop: the arrows move inside it, Tab leaves it. New texts `filters.all` and `filters.allCredentialTypes` in es, en, ca and fi. The request to the API, `all_versions` included, does not change.
 
 ## [3.16.0] - 2026-12-17
 

@@ -718,7 +718,8 @@
     "custom": "Personalitzat"
   },
   "filters": {
-    "singleChoiceHint": "Només es pot triar una opció",
+    "all": "Tots",
+    "allCredentialTypes": "Tots els tipus",
     "selectAnOption": "Selecciona una opció",
     "clearAll": "Netejar-ho tot",
     "clearFilter": "Esborra el filtre: {{filter}}",

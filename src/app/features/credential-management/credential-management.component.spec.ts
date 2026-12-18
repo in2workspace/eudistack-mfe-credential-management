@@ -198,11 +198,12 @@ describe('CredentialManagementComponent', () => {
       expect(el('.table-container')).toBeNull();
     });
 
-    it('makes only the type filter single-choice; the state and organization filters stay multiple', () => {
-      const multiple = (id: string): boolean =>
-        fixture.debugElement.query(By.css(`app-filter-dropdown#${id}`)).componentInstance.multiple();
+    it('makes only the type filter single-choice, headed by «All types»; the state and organization filters stay multiple', () => {
+      const dropdown = (id: string) => fixture.debugElement.query(By.css(`app-filter-dropdown#${id}`)).componentInstance;
+      const multiple = (id: string): boolean => dropdown(id).multiple();
 
       expect(multiple('type-filter')).toBe(false);
+      expect(dropdown('type-filter').allOptionLabel()).toBe('filters.allCredentialTypes');
       expect(multiple('status-filter')).toBe(true);
       expect(multiple('organization-filter')).toBe(true);
     });
