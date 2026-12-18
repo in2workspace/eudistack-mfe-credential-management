@@ -49,7 +49,7 @@ export class KeyGeneratorService {
 
           this.updateState("desmosPrivateKeyValue", privateKeyHex);
           this.updateState("desmosDidKeyValue", didKey);
-          // EUD-168 AD-8: the machine credential takes its cnf from the issuance request, so the
+          // A machine delivered direct takes its cnf from the issuance request (EUD-254 AD-8), so the
           // public half of the pair the Operator just generated has to travel with it. Derived from
           // the same CryptoKeyPair as the other two, so the three cannot disagree.
           this.setPublicJwk(await this.exportPublicJwk(keyPair));

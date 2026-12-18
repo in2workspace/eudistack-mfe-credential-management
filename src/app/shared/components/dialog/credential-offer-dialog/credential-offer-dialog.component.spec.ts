@@ -114,113 +114,6 @@ describe('CredentialOfferDialogComponent', () => {
     });
   });
 
-  describe('EUD-233 AC-13/EC-12: key section for the two AD-8 exempt types, wallet-only path', () => {
-    beforeEach(() => setup({
-      ...mockData,
-      requiresHolderKeySection: true,
-      privateKeyHex: 'a-private-key',
-    }));
-
-    it('renders the key section above the AS-IS Wallet content, in one view (focus order)', () => {
-      const keySection = keySectionEl();
-      const qr = fixture.nativeElement.querySelector('app-credential-offer-qr');
-      expect(keySection).toBeTruthy();
-      expect(qr).toBeTruthy();
-      // DOM order = focus order: the key section must precede the Wallet content, never a step
-      // before it.
-      const position = keySection!.compareDocumentPosition(qr!);
-      // eslint-disable-next-line no-bitwise
-      expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('EC-12: the Wallet content underneath stays visible and usable while the key is pending', () => {
-      expect(fixture.nativeElement.querySelector('app-credential-offer-qr')).toBeTruthy();
-      expect(actionButton().disabled).toBe(true); // gated on the key, not hiding anything below
-    });
-
-    it('gates "Done" on copying the key, then enables it', async () => {
-      expect(actionButton().disabled).toBe(true);
-
-      const field = fixture.debugElement.query(By.directive(CopyableFieldComponent)).componentInstance as CopyableFieldComponent;
-      await field.copy();
-      fixture.detectChanges();
-
-      expect(actionButton().disabled).toBe(false);
-    });
-
-    it('explains why "Done" is blocked, and falls silent once the key is copied', async () => {
-      const hintOf = () => (fixture.componentInstance as any).pendingHintKey();
-
-      expect(hintOf()).toBe('credentialIssuance.direct-result-dialog.pending');
-
-      const field = fixture.debugElement.query(By.directive(CopyableFieldComponent)).componentInstance as CopyableFieldComponent;
-      await field.copy();
-      fixture.detectChanges();
-
-      expect(hintOf()).toBe('');
-    });
-
-    it('ES-07.2: a failed key copy is announced and keeps "Done" disabled', async () => {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: jest.fn(() => Promise.reject(new Error('denied'))) }, configurable: true });
-
-      const field = fixture.debugElement.query(By.directive(CopyableFieldComponent)).componentInstance as CopyableFieldComponent;
-      await field.copy();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
-      expect(actionButton().disabled).toBe(true);
-    });
-  });
-
-  describe('key unavailable in the wallet-only path -- no gating, no guard at all', () => {
-    beforeEach(() => setup({
-      ...mockData,
-      requiresHolderKeySection: true,
-      privateKeyHex: undefined,
-    }));
-
-    it('renders the non-blocking notice instead of a copyable field', () => {
-      expect(fixture.nativeElement.querySelector('.holder-private-key-section__notice')).toBeTruthy();
-      expect(fixture.debugElement.query(By.directive(CopyableFieldComponent))).toBeNull();
-    });
-
-    it('leaves "Done" enabled from the start: nothing to gate on', () => {
-      expect(actionButton().disabled).toBe(false);
-    });
-
-    it('never opens the close guard on any discard path (no artifact pending)', () => {
-      backdropSubject.next({} as MouseEvent);
-      keydownSubject.next({ key: 'Escape' } as KeyboardEvent);
-      closeButton()!.click();
-      globalThis.dispatchEvent(new PopStateEvent('popstate'));
-
-      expect(dialogWrapperMock.openDialog).not.toHaveBeenCalled();
-      expect(mockDialogRef.close).toHaveBeenCalled();
-    });
-  });
-
-  describe('EC-09.1: the declared Wallet channel fails, but the key section still shows (credential exists)', () => {
-    beforeEach(() => setup({
-      credentialOfferUri: undefined,
-      requiresHolderKeySection: true,
-      privateKeyHex: 'a-private-key',
-      outcomes: new Map([['email', 'failed']]),
-    }));
-
-    it('renders the key section and the failed-channel outcome below it, no credential block anywhere', () => {
-      expect(keySectionEl()).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('.delivery-outcome-list__box')).toBeTruthy();
-      expect(fixture.nativeElement.textContent).not.toContain('direct-result-dialog.credentialLabel');
-    });
-
-    it('keeps the "not delivered yet" title, QR or no QR: only the direct surface claims success', () => {
-      expect(fixture.nativeElement.querySelector('app-credential-offer-qr')).toBeNull();
-      // TranslateModule.forRoot() with no loader renders the untranslated key -- good enough to
-      // assert which copy was picked without reaching into the component's protected members.
-      expect(fixture.nativeElement.querySelector('h2').textContent).toContain('result.title.pending');
-    });
-  });
-
   describe('embedded QR moves into the ui box, not duplicated (2026-09-17 polish)', () => {
     it('renders the QR only once, inside the ui box, when hybrid ui+email', () => {
       setup({ ...mockData, outcomes: new Map([['ui', 'delivered'], ['email', 'delivered']]) });
@@ -240,57 +133,33 @@ describe('CredentialOfferDialogComponent', () => {
     });
   });
 
-  describe('EC-11: mutual exclusivity is structural (this host never renders a credential block)', () => {
-    it('has no signedCredential-shaped content regardless of data shape', () => {
-      setup({ ...mockData, requiresHolderKeySection: true, privateKeyHex: 'a-private-key' });
+  describe('EC-09.1: the declared Wallet channel fails', () => {
+    beforeEach(() => setup({
+      credentialOfferUri: undefined,
+      outcomes: new Map([['email', 'failed']]),
+    }));
 
-      const fields = fixture.debugElement.queryAll(By.directive(CopyableFieldComponent))
-        .map(debugEl => (debugEl.componentInstance as CopyableFieldComponent).labelKey());
-      // The only artifact this host ever tracks is the key (AD-8): there is no second, credential-shaped field.
-      expect(fields).toEqual(['credentialIssuance.holderPrivateKey.label']);
+    it('renders the failed-channel outcome, no key section and no credential block', () => {
+      expect(keySectionEl()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.delivery-outcome-list__box')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).not.toContain('direct-result-dialog.credentialLabel');
+    });
+
+    it('keeps the "not delivered yet" title, QR or no QR: only the direct surface claims success', () => {
+      expect(fixture.nativeElement.querySelector('app-credential-offer-qr')).toBeNull();
+      // TranslateModule.forRoot() with no loader renders the untranslated key -- good enough to
+      // assert which copy was picked without reaching into the component's protected members.
+      expect(fixture.nativeElement.querySelector('h2').textContent).toContain('result.title.pending');
     });
   });
 
-  describe('EUD-233 AC-14 over this host (key section present)', () => {
-    beforeEach(() => setup({
-      ...mockData,
-      requiresHolderKeySection: true,
-      privateKeyHex: 'a-private-key',
-    }));
+  describe('EUD-406 AC-08: this surface never carries a key or a credential', () => {
+    it('has no copyable artifact and no header "X": nothing to guard', () => {
+      setup(mockData);
 
-    it('backdrop opens the confirmation instead of closing', () => {
-      backdropSubject.next({} as MouseEvent);
-      expect(dialogWrapperMock.openDialog).toHaveBeenCalledTimes(1);
-      expect(mockDialogRef.close).not.toHaveBeenCalled();
-    });
-
-    it('cancelling leaves the surface open with the key still copyable', () => {
-      backdropSubject.next({} as MouseEvent);
-      confirmAfterClosed.next(false);
-
-      expect(mockDialogRef.close).not.toHaveBeenCalled();
-      expect(keySectionEl()).toBeTruthy();
-    });
-
-    it('the header "X" goes through the guard', () => {
-      closeButton()!.click();
-      expect(dialogWrapperMock.openDialog).toHaveBeenCalledTimes(1);
-    });
-
-    it('the browser back button opens the confirmation too (R-15)', () => {
-      globalThis.dispatchEvent(new PopStateEvent('popstate'));
-      expect(dialogWrapperMock.openDialog).toHaveBeenCalledTimes(1);
-    });
-
-    it('negative: once the key is copied, discarding closes directly', async () => {
-      const field = fixture.debugElement.query(By.directive(CopyableFieldComponent)).componentInstance as CopyableFieldComponent;
-      await field.copy();
-      fixture.detectChanges();
-
-      backdropSubject.next({} as MouseEvent);
-
-      expect(dialogWrapperMock.openDialog).not.toHaveBeenCalled();
-      expect(mockDialogRef.close).toHaveBeenCalledTimes(1);
+      const fields = fixture.debugElement.queryAll(By.directive(CopyableFieldComponent));
+      expect(fields).toEqual([]);
+      expect(closeButton()).toBeNull();
     });
   });
 });

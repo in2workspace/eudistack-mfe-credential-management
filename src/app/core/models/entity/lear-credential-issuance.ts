@@ -79,9 +79,9 @@ export const DELIVERY_MODE_OPTIONS: readonly DeliveryModeOption[] = [
 
 /**
  * Descriptors for the degraded catalogue states only -- state 2 (pre-EUD-169 Issuer) and state 4
- * (unreadable tenant catalogue), EUD-233 AD-9. `resolveOfferableDeliveryOptions` narrows from this
- * catalogue in both states, never from `DELIVERY_MODE_OPTIONS`: `'direct'` is absent by construction,
- * not by a runtime check that a future edit could drop.
+ * (unreadable tenant catalogue), EUD-233 AD-9. Both states offer this catalogue, never
+ * `DELIVERY_MODE_OPTIONS`: `'direct'` is absent by construction, not by a runtime check that a future
+ * edit could drop.
  */
 export const WALLET_DELIVERY_MODE_OPTIONS: readonly DeliveryModeOption[] = [
   { value: 'ui', labelKey: 'credentialIssuance.delivery.qrCode' },
@@ -185,6 +185,6 @@ export interface IssuanceFormPowerSchema{
 export interface KeyState {
   desmosPrivateKeyValue: string,
   desmosDidKeyValue: string,
-  /** The public half, for `holder_key` (EUD-168 AD-8). */
+  /** The public half, for `holder_key` of a `direct` delivery (EUD-254 AD-8). */
   desmosPublicJwk?: HolderPublicJwk
 }

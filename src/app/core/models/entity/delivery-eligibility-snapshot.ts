@@ -23,7 +23,7 @@ function isDeliveryModeToken(value: string): value is DeliveryModeToken {
  * still produce:
  * - `undefined` -- **state 2**: no data for this type (Issuer predates EUD-169, or the entry is
  *   absent from the array, or it is disabled). Callers fall back to the schema-derived,
- *   wallet-only catalogue (`resolveOfferableDeliveryOptions` over `WALLET_DELIVERY_MODE_OPTIONS`).
+ *   wallet-only catalogue (`WALLET_DELIVERY_MODE_OPTIONS`).
  * - `[]` -- **state 3**: the tenant restricted this type to zero modes. Callers retire the type
  *   from the offerable list; this snapshot only carries the data, it does not warn or filter.
  * - a non-empty array -- **state 1**: the modes to offer, literally, no further derivation.

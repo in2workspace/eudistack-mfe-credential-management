@@ -109,15 +109,10 @@ export class IssuanceRequestFactoryService {
     // Power
     const parsedPower = this.parsePower(credentialData.formData['power'], 'learcredential.machine');
 
-    // EUD-233 AD-6: the did:key travels as a typed parameter, no longer read out of
-    // formData['keys']['didKey'] -- IssuanceHolderKeyService.generateForSubmission() always
-    // resolves before this factory is called for a type that requires a holder key, so an absent
-    // binding here means that invariant broke upstream, not that the Operator skipped a step.
-    if (!holderBinding) {
-      console.error('Error building machine credential request: no holder binding provided.');
-      return {} as IssuanceLEARCredentialMachinePayload;
-    }
-
+    // EUD-406 (EUD-254 AD-8): a holder binding exists only for a direct delivery, where the form
+    // generated the key (IssuanceHolderKeyService.generateForSubmission(), EUD-233 AD-6) and its
+    // did:key is the mandatee.id. With ui or email there is none: the Issuer writes mandatee.id from
+    // the key the wallet proves, so the request leaves it out.
     // Payload
     const payload: IssuanceLEARCredentialMachinePayload =
       {
@@ -131,7 +126,7 @@ export class IssuanceRequestFactoryService {
         country:  mandator['country'],
       },
       mandatee: {
-          id: holderBinding.didKey,
+          ...(holderBinding ? { id: holderBinding.didKey } : {}),
           domain:  mandatee['domain'],
           ipAddress:  mandatee["ipAddress"]
       },

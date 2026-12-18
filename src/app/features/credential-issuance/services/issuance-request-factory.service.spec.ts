@@ -269,9 +269,9 @@ describe('IssuanceRequestFactoryService', () => {
     expect(result.payload).toEqual({});
   });
 
-  // EUD-233 AD-6: the machine payload is inconstruible without a holder binding -- an absent one
-  // (upstream invariant broken) is treated exactly like an absent mandator, never silently defaulted.
-  it('should return empty payload and log error when no holder binding is provided for a machine type', () => {
+  // EUD-406 AC-08: with ui or email the form generates no key, and the machine payload goes without
+  // mandatee.id -- the Issuer writes it from the key the wallet proves.
+  it('builds a machine payload without mandatee.id when there is no holder binding', () => {
     const credentialData: any = {
       onBehalf: true,
       formData: {
@@ -288,10 +288,14 @@ describe('IssuanceRequestFactoryService', () => {
       }
     };
 
-    const result = service.createCredentialRequest(credentialData, 'learcredential.machine', 'cfg');
+    const result = service.createCredentialRequest(credentialData, 'learcredential.machine', 'cfg', undefined, 'ui');
+    const machine = result.payload as IssuanceLEARCredentialMachinePayload;
 
-    expect(console.error).toHaveBeenCalledWith('Error building machine credential request: no holder binding provided.');
-    expect(result.payload).toEqual({});
+    expect(console.error).not.toHaveBeenCalled();
+    expect(machine.mandatee).toEqual({ domain: 'example.com', ipAddress: '127.0.0.1' });
+    expect('id' in machine.mandatee).toBe(false);
+    expect(machine.mandator.organizationIdentifier).toBe('VATES-246');
+    expect(result.delivery).toBe('ui');
   });
 
   it('should use authService email and staticData mandator when machine is not onBehalf', () => {

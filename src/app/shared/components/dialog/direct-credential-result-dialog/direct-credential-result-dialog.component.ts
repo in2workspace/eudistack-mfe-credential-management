@@ -13,7 +13,7 @@ import { ChannelOutcome } from 'src/app/core/models/entity/issuance-channel-outc
 
 export interface DirectCredentialResultDialogData {
   signedCredential: string;
-  /** `requiresRequestHolderKey(configId)` at the host -- AC-01 (false) vs AC-07/AC-10.1 (true). */
+  /** `requiresRequestHolderKey(configId, 'direct')` at the host: true for a machine (EUD-406 AC-07). */
   requiresHolderKeySection: boolean;
   /** Present only when `requiresHolderKeySection` and the store still had it (AC-07); absent under `requiresHolderKeySection` is AC-10.1. */
   privateKeyHex?: string;
@@ -25,8 +25,8 @@ export interface DirectCredentialResultDialogData {
 
 /**
  * The direct-delivery success surface (EUD-233 AD-6/AD-7/AD-8/AD-10/AD-14/AD-16): one or two
- * copyable artifacts -- the signed credential always, the holder's private key only for the two
- * AD-8 exempt machine types. The per-channel result always renders through
+ * copyable artifacts -- the signed credential always, the holder's private key only for a machine,
+ * whose key the form generated (EUD-406). The per-channel result always renders through
  * `DeliveryOutcomeListComponent`, single channel or hybrid alike, so the credential's box always
  * gets the same bordered/titled presentation regardless of how many channels were requested.
  *

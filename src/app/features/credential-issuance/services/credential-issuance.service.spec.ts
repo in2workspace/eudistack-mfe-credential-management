@@ -587,9 +587,9 @@ describe('CredentialIssuanceService', () => {
 
     /**
      * `IssuanceHolderKeyService.generateForSubmission()` is Promise-based even when mocked to
-     * resolve immediately, so the AD-8 exempt machine types' submit path always crosses a real
-     * microtask boundary before reaching the HTTP call -- unlike the synchronous `of(undefined)`
-     * path non-exempt types take. Every test that submits a machine-type form must await this.
+     * resolve immediately, so the submit path of a machine delivered direct crosses a real microtask
+     * boundary before reaching the HTTP call -- unlike the synchronous `of(undefined)` path every other
+     * submission takes. Every test that submits a machine-type form awaits this.
      */
     const flushMicrotasks = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -631,7 +631,7 @@ describe('CredentialIssuanceService', () => {
     };
 
     /**
-     * Same shape as givenASubmittableForm, but for an AD-8 (EUD-233) exempt machine configId. No `keys`
+     * Same shape as givenASubmittableForm, but for a machine configId. No `keys`
      * schema group: the machine form is structurally identical to
      * any other type's.
      */
@@ -757,14 +757,14 @@ describe('CredentialIssuanceService', () => {
         // instead of falling back to the old plain "credential created" dialog.
         const [component, config] = mockMatDialog.open.mock.calls[0];
         expect(component).toBe(CredentialOfferDialogComponent);
-        expect(config.data.requiresHolderKeySection).toBe(false);
+        expect(config.data).not.toHaveProperty('privateKeyHex');
         expect(config.data.credentialOfferUri).toBeUndefined();
         expect(config.data.outcomes.get('email')).toBe('delivered');
         expect(service.hasSubmitted$()).toBe(true);
       });
     });
 
-    describe('Holder-key provisioning for the two AD-8 exempt machine types', () => {
+    describe('Holder-key provisioning for a machine delivered direct (EUD-406 AC-07)', () => {
       beforeEach(() => {
         givenASubmittableMachineForm('learcredential.machine.w3c.3');
         markDeliveryModes('direct');
@@ -847,8 +847,8 @@ describe('CredentialIssuanceService', () => {
         expect(request.holder_key).toBeUndefined();
       });
 
-      it('a non-exempt type never calls generateForSubmission and never carries holder_key', () => {
-        givenASubmittableForm(); // learcredential.employee.w3c.2 -- not exempt
+      it('a type that is not a machine never calls generateForSubmission and never carries holder_key', () => {
+        givenASubmittableForm(); // learcredential.employee.w3c.2 -- not a machine
         markDeliveryModes('direct');
         mockHolderKeyService.generateForSubmission.mockClear();
         mockProcedureService.createProcedure.mockReturnValue(of({
@@ -863,23 +863,34 @@ describe('CredentialIssuanceService', () => {
       });
     });
 
-    describe('wallet-only path for the two AD-8 exempt machine types', () => {
+    describe('wallet path for the machine types (EUD-406 AC-08)', () => {
       beforeEach(() => {
         givenASubmittableMachineForm('learcredential.machine.sd.1');
       });
 
-      it('direct not declared, wallet delivers -- extended dialog gets the key section', async () => {
-        markDeliveryModes('ui');
+      it.each(['ui', 'email'] as const)('%s: no key is generated or sent, and the result has no key section', async mode => {
+        markDeliveryModes(mode);
+        mockHolderKeyService.generateForSubmission.mockClear();
         mockProcedureService.createProcedure.mockReturnValue(of({
-          responses: [{ channel: 'ui', status: 200, body: { credential_offer_uri: 'openid-credential-offer://abc' } }]
+          responses: [mode === 'ui'
+            ? { channel: 'ui', status: 200, body: { credential_offer_uri: 'openid-credential-offer://abc' } }
+            : { channel: 'email', status: 200 }]
         }));
 
         service.openSubmitDialog();
         await flushMicrotasks();
 
-        expect(mockMatDialog.open).toHaveBeenCalledWith(CredentialOfferDialogComponent, expect.objectContaining({
-          data: expect.objectContaining({ requiresHolderKeySection: true, privateKeyHex: 'mock-private-key-hex' })
-        }));
+        expect(mockHolderKeyService.generateForSubmission).not.toHaveBeenCalled();
+        const [request] = mockProcedureService.createProcedure.mock.calls[0] as any[];
+        expect(request.delivery).toBe(mode);
+        expect(request.holder_key).toBeUndefined();
+        // The Issuer writes mandatee.id from the key the wallet proves (EC-03).
+        expect(request.payload.mandatee.id).toBeUndefined();
+        const [component, config] = mockMatDialog.open.mock.calls[0];
+        expect(component).toBe(CredentialOfferDialogComponent);
+        expect(config.data).not.toHaveProperty('privateKeyHex');
+        expect(config.disableClose).toBe(false);
+        expect(config.closeOnNavigation).toBe(true);
       });
 
       it('EUD-268: the wallet delivery fails (500 delivery_failed) -- the Issuer withdrew the process, so no key section and the private key is cleared', async () => {
@@ -909,27 +920,9 @@ describe('CredentialIssuanceService', () => {
         expect(mockMatDialog.open).not.toHaveBeenCalled();
         expect(dialogService.openDialog).toHaveBeenCalledWith(expect.anything(), errorDialogData);
       });
-
-      it('key unavailable in the wallet-only path -- Done ungated, i.e. no dialog reconfiguration needed from this service', async () => {
-        markDeliveryModes('email');
-        mockHolderKeyService.generateForSubmission.mockImplementation(() => Promise.resolve<HolderBinding>({
-          didKey: 'did:key:zMock',
-          publicJwk: { kty: 'EC', crv: 'P-256', x: 'x-coord', y: 'y-coord' },
-        }));
-        mockProcedureService.createProcedure.mockReturnValue(of({
-          responses: [{ channel: 'email', status: 200 }]
-        }));
-
-        service.openSubmitDialog();
-        await flushMicrotasks();
-
-        const [, config] = mockMatDialog.open.mock.calls[0];
-        expect(config.data.requiresHolderKeySection).toBe(true);
-        expect(config.data.privateKeyHex).toBeUndefined();
-      });
     });
 
-    describe('total failure of an AD-8 machine type', () => {
+    describe('total failure of a machine type', () => {
       it('a wallet emission that fails outright clears the private-key store -- generic error dialog, no result surface', async () => {
         givenASubmittableMachineForm('learcredential.machine.sd.1');
         markDeliveryModes('email');
