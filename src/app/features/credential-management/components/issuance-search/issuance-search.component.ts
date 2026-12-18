@@ -7,7 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TitleCasePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { merge } from 'rxjs';
 import { IssuanceSearchCriterion } from 'src/app/core/models/dto/issuance-query.dto';
 
 export type IssuanceSearchBy = 'identifier' | 'name';
@@ -50,9 +50,15 @@ export class IssuanceSearchComponent implements OnInit {
   protected readonly text = signal('');
 
   private readonly translate = inject(TranslateService);
-  private readonly currentLang = toSignal(this.translate.onLangChange.pipe(map(event => event.lang)), {
-    initialValue: this.translate.currentLang,
-  });
+  /**
+   * The last translation event. Each event is a new object, so the label is computed again when the texts of
+   * the language finish loading, not only when the language changes: the portal asks for the language before
+   * its texts arrive, and the label would keep the key (ISSUER-LIST-02).
+   */
+  private readonly translationsChanged = toSignal(
+    merge(this.translate.onLangChange, this.translate.onTranslationChange, this.translate.onDefaultLangChange),
+    { initialValue: null }
+  );
   private readonly chosenBy = signal<IssuanceSearchBy | null>(null);
   private readonly chosenType = signal<string | null>(null);
 
@@ -72,7 +78,7 @@ export class IssuanceSearchComponent implements OnInit {
   );
   /** "sujeto" for a name, otherwise the search identifier, after "Buscar por" in the field label. */
   protected readonly fieldLabel = computed(() => {
-    this.currentLang();
+    this.translationsChanged();
     const type = this.identifierType();
     return this.searchBy() === 'identifier' && type
       ? this.identifierLabel(type)
@@ -134,5 +140,11 @@ export class IssuanceSearchComponent implements OnInit {
     const key = `credentialManagement.identifierTypes.${name}`;
     const translated = this.translate.instant(key);
     return translated === key ? name : translated;
+  }
+
+  /** A search identifier in the "search by" selector: as in the field label, starting with a capital, like «Sujeto». */
+  protected identifierOption(name: string): string {
+    const label = this.identifierLabel(name);
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
 }

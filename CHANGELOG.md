@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - **EUD-406 — What the wallet path no longer needs**: the result dialog of a `ui` or `email` emission loses its key section, its close guard and its gated "Done", which no emission could reach any more; the key section stays on the `direct` result. `requiresHolderBinding` (helper and `CredentialIssuerMetadataService` method) is removed: nothing reads it since the delivery options stopped depending on binding.
 
+## [3.15.3] - 2026-12-17
+
+### Fixed
+- **EUD-392 — The search field label shows translation keys (QA ISSUER-LIST-02)**: «Search by» was followed by the key of the subject, or by the technical name of the search identifier (`organization_identifier` in DOME), instead of its text. The label is computed again when the texts of the language finish loading, not only when the language changes, and `organization_identifier` gets its text in es, en and ca (`credentialManagement.identifierTypes`). In the «search by» selector each identifier starts with a capital, like «Subject».
+
 ## [3.15.2] - 2026-12-17
 
 ### Fixed

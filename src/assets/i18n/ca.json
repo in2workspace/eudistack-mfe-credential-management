@@ -258,6 +258,9 @@
     "action": "Acció",
     "search": "Buscar per",
     "searchLabelSubject": "subjecte",
+    "identifierTypes": {
+      "organization_identifier": "ID de l’organització"
+    },
     "searchPlaceholderSubject": "Joan Garcia",
     "statusLabel": {
       "DRAFT": "Esborrany",
