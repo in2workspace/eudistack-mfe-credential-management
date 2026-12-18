@@ -60,6 +60,8 @@
     }
   },
   "filters": {
+    "all": "Kaikki",
+    "allCredentialTypes": "Kaikki tyypit",
     "selectAnOption": "Valitse vaihtoehto",
     "clearFilter": "Tyhjennä suodatin: {{filter}}",
     "labelWithCount": "{{filter}}, {{count}} valittu",

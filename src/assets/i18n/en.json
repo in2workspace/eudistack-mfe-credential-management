@@ -718,6 +718,8 @@
     "custom": "Custom"
   },
   "filters": {
+    "all": "All",
+    "allCredentialTypes": "All types",
     "selectAnOption": "Select an option",
     "clearAll": "Clear all",
     "clearFilter": "Clear filter: {{filter}}",

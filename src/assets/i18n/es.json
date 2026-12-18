@@ -718,6 +718,8 @@
     "custom": "Personalizado"
   },
   "filters": {
+    "all": "Todos",
+    "allCredentialTypes": "Todos los tipos",
     "selectAnOption": "Selecciona una opción",
     "clearAll": "Limpiar todo",
     "clearFilter": "Borrar filtro: {{filter}}",

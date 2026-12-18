@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, input, output, signal, viewChild } fro
 import { FormsModule } from '@angular/forms';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -32,6 +33,10 @@ let nextPanelId = 0;
  *   indistinguishable from an accidental outside click.
  * - true (Organization): toggles only mutate a local draft; Confirm emits it and
  *   closes, Close discards the draft and reverts to the last applied selection.
+ *
+ * `multiple` (true by default) offers checkboxes, several of which can be ticked. With false (Type,
+ * whose API takes one catalogue entry per request) it offers a radio group instead, headed by an
+ * option for every value (`allOptionLabel`) that stands for no filter.
  */
 @Component({
   selector: 'app-filter-dropdown',
@@ -41,6 +46,7 @@ let nextPanelId = 0;
     CdkConnectedOverlay,
     CdkOverlayOrigin,
     MatCheckboxModule,
+    MatRadioModule,
     MatIconModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -59,6 +65,10 @@ export class FilterDropdownComponent {
   public readonly searchPlaceholder = input('');
   /** true = Organization mode (search + Close/Confirm + count badge). false = live filtering (Type/Status). */
   public readonly showFooter = input(false);
+  /** false = one option at most, chosen in a radio group whose first option is no filter. */
+  public readonly multiple = input(true);
+  /** Single-choice mode: the label (translation key) of the first radio, which stands for every value. */
+  public readonly allOptionLabel = input('filters.all');
   /** Live mode: emitted on every toggle. Footer mode: emitted only on Confirm. */
   public readonly selectionChange = output<string[]>();
 
@@ -67,6 +77,8 @@ export class FilterDropdownComponent {
   protected readonly isOpen = signal(false);
   protected readonly draft = signal<string[]>([]);
   protected readonly searchTerm = signal('');
+  /** Single-choice mode: the radio checked; '' is the option for every value. */
+  protected readonly chosen = computed(() => this.draft()[0] ?? '');
 
   protected readonly filteredOptions = computed<FilterOption[]>(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -104,10 +116,15 @@ export class FilterDropdownComponent {
     this.isOpen.set(false);
   }
 
-  /** Moves focus into the panel once it is on screen: the search box, else the first checkbox. */
+  /**
+   * Moves focus into the panel once it is on screen: the search box, else the checked radio (the
+   * group's tab stop), else the first checkbox.
+   */
   protected onAttached(): void {
-    this.overlay().overlayRef.overlayElement
-      .querySelector<HTMLElement>('input, button:not([disabled])')
+    const panel = this.overlay().overlayRef.overlayElement;
+    (panel.querySelector<HTMLElement>('.filter-dropdown-search input')
+      ?? panel.querySelector<HTMLElement>('input[type="radio"]:checked')
+      ?? panel.querySelector<HTMLElement>('input, button:not([disabled])'))
       ?.focus();
   }
 
@@ -119,10 +136,13 @@ export class FilterDropdownComponent {
       current.add(value);
     }
     this.draft.set([...current]);
+    this.emitWhenLive();
+  }
 
-    if (!this.showFooter()) {
-      this.selectionChange.emit(this.draft());
-    }
+  /** Single-choice mode: the radio chosen replaces the one before; '' (every value) leaves none. */
+  protected choose(value: string): void {
+    this.draft.set(value ? [value] : []);
+    this.emitWhenLive();
   }
 
   /** Clear button on the chip: empties this filter right away, in both modes (no Confirm step). */
@@ -160,8 +180,23 @@ export class FilterDropdownComponent {
     this.close();
   }
 
+  private emitWhenLive(): void {
+    if (!this.showFooter()) {
+      this.selectionChange.emit(this.draft());
+    }
+  }
+
+  /**
+   * Whether Tab leaves the panel. A radio group is one tab stop (arrows move inside it), so its radios
+   * count as one control, stood for by the one Tab is pressed on.
+   */
   private leavesPanel(event: KeyboardEvent): boolean {
-    const controls = (event.currentTarget as HTMLElement).querySelectorAll('input, button:not([disabled])');
-    return event.target === controls[event.shiftKey ? 0 : controls.length - 1];
+    const target = event.target as HTMLElement;
+    const isRadio = (el: Element): boolean => el instanceof HTMLInputElement && el.type === 'radio';
+    const all = Array.from((event.currentTarget as HTMLElement).querySelectorAll('input, button:not([disabled])'));
+    const firstRadio = all.find(isRadio);
+    const stand = isRadio(target) ? target : firstRadio;
+    const controls = all.filter(el => !isRadio(el) || el === stand);
+    return target === controls[event.shiftKey ? 0 : controls.length - 1];
   }
 }

@@ -320,10 +320,12 @@ export class CredentialManagementComponent implements OnInit, AfterViewInit {
     this.selectedOrganizations.set(values);
   }
 
-  /** Choosing a type replaces the one chosen before, and the API resolves it; unticking it leaves every type. */
+  /**
+   * The type filter is single-choice (the API takes one catalogue entry per request, AC-03): it emits the type chosen,
+   * which replaces the one before, or nothing when it is unticked, which leaves every type.
+   */
   public onTypeFilterChange(values: string[]): void {
-    const current = this.filters().entry;
-    const chosen = values.find(value => value !== current) ?? (current && values.includes(current) ? current : null);
+    const chosen = values[0] ?? null;
     // A type is chosen by its name, whatever the version the process was issued with. The platform chooses by
     // technical id (FR-15), each version apart, so there it is the exact one.
     this.listState.setEntry(this.mode, chosen, !this.isPlatform());

@@ -70,19 +70,37 @@
       </div>
     }
 
-    <div class="filter-dropdown-options">
-      @for (option of filteredOptions(); track option.value) {
-        <mat-checkbox
-          class="filter-dropdown-option"
-          [checked]="draft().includes(option.value)"
-          (change)="toggle(option.value)">
-          {{ option.label }}
-        </mat-checkbox>
-      }
-      @if (filteredOptions().length === 0) {
-        <span class="filter-dropdown-no-options">{{ 'filters.noOptions' | translate }}</span>
-      }
-    </div>
+    @if (multiple()) {
+      <div class="filter-dropdown-options">
+        @for (option of filteredOptions(); track option.value) {
+          <mat-checkbox
+            class="filter-dropdown-option"
+            [checked]="draft().includes(option.value)"
+            (change)="toggle(option.value)">
+            {{ option.label }}
+          </mat-checkbox>
+        }
+        @if (filteredOptions().length === 0) {
+          <span class="filter-dropdown-no-options">{{ 'filters.noOptions' | translate }}</span>
+        }
+      </div>
+    } @else {
+      <!-- One option at most: a radio group, whose first option (every value) is no filter -->
+      <mat-radio-group
+        class="filter-dropdown-options"
+        [attr.aria-label]="label() | translate"
+        [value]="chosen()"
+        (change)="choose($event.value)">
+        <mat-radio-button class="filter-dropdown-option" value="">
+          {{ allOptionLabel() | translate }}
+        </mat-radio-button>
+        @for (option of filteredOptions(); track option.value) {
+          <mat-radio-button class="filter-dropdown-option" [value]="option.value">
+            {{ option.label }}
+          </mat-radio-button>
+        }
+      </mat-radio-group>
+    }
 
     @if (showFooter()) {
       <div class="filter-dropdown-footer">

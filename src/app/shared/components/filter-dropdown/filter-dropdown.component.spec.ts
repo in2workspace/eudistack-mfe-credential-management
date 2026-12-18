@@ -163,6 +163,148 @@ describe('FilterDropdownComponent', () => {
       expect(emitted).toEqual([['a'], ['a', 'b'], ['b']]);
     });
 
+    it('offers checkboxes and no radios while several options can be chosen', () => {
+      open();
+
+      expect(checkboxInputs()).toHaveLength(2);
+      expect(document.querySelector('mat-radio-group')).toBeNull();
+    });
+
+    describe('single-choice mode', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('multiple', false);
+        fixture.componentRef.setInput('allOptionLabel', 'filters.allCredentialTypes');
+        fixture.componentRef.setInput('options', [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+          { value: 'c', label: 'C' },
+        ]);
+        fixture.detectChanges();
+        open();
+      });
+
+      function radioInputs(): HTMLInputElement[] {
+        return Array.from(document.querySelectorAll('.filter-dropdown-option input[type="radio"]'));
+      }
+
+      function radioLabels(): string[] {
+        return Array.from(document.querySelectorAll('mat-radio-button.filter-dropdown-option')).map(o => o.textContent!.trim());
+      }
+
+      function checked(): boolean[] {
+        return radioInputs().map(i => i.checked);
+      }
+
+      function choose(index: number): void {
+        radioInputs()[index].click();
+        fixture.detectChanges();
+      }
+
+      it('offers a radio group named after the filter, headed by the option for every value, and no checkboxes', () => {
+        const group = document.querySelector('mat-radio-group')!;
+
+        expect(group.getAttribute('role')).toBe('radiogroup');
+        expect(group.getAttribute('aria-label')).toBe('filters.credentialType');
+        expect(radioLabels()).toEqual(['filters.allCredentialTypes', 'A', 'B', 'C']);
+        expect(checkboxInputs()).toHaveLength(0);
+      });
+
+      it('checks the option for every value while nothing is applied, and focuses it on open', () => {
+        expect(checked()).toEqual([true, false, false, false]);
+        expect(document.activeElement).toBe(radioInputs()[0]);
+      });
+
+      it('replaces the chosen option with the next one, emitting each choice', () => {
+        choose(1);
+        expect(checked()).toEqual([false, true, false, false]);
+
+        choose(3);
+        expect(checked()).toEqual([false, false, false, true]);
+
+        expect(emitted).toEqual([['a'], ['c']]);
+      });
+
+      it('leaves no filter when the option for every value is chosen', () => {
+        choose(2);
+        choose(0);
+
+        expect(checked()).toEqual([true, false, false, false]);
+        expect(emitted).toEqual([['b'], []]);
+      });
+
+      it('checks the applied option on open and focuses it', () => {
+        triggerButton().click(); // close
+        fixture.componentRef.setInput('selected', ['b']);
+        fixture.detectChanges();
+        open();
+
+        expect(checked()).toEqual([false, false, true, false]);
+        expect(document.activeElement).toBe(radioInputs()[2]);
+      });
+
+      it('checks the option for every value again when the chip clears the filter', () => {
+        choose(1);
+        triggerButton().click(); // close
+        fixture.componentRef.setInput('selected', ['a']);
+        fixture.detectChanges();
+
+        clearButton()!.click();
+        fixture.componentRef.setInput('selected', []);
+        fixture.detectChanges();
+        open();
+
+        expect(checked()).toEqual([true, false, false, false]);
+      });
+
+      it('closes the panel when tabbing out of the radio group, from any of its radios', () => {
+        const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        radioInputs()[2].dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(isOpen()).toBe(false);
+        expect(document.activeElement).toBe(triggerButton());
+      });
+
+      it('closes the panel when shift-tabbing out of the radio group', () => {
+        const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+        radioInputs()[1].dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(isOpen()).toBe(false);
+      });
+    });
+
+    describe('single-choice mode with Confirm', () => {
+      beforeEach(() => {
+        fixture.componentRef.setInput('multiple', false);
+        fixture.componentRef.setInput('showFooter', true);
+        fixture.detectChanges();
+        open();
+      });
+
+      it('keeps the panel open when tabbing from the radio group to the footer', () => {
+        const radio = document.querySelector<HTMLInputElement>('.filter-dropdown-option input[type="radio"]')!;
+        const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        radio.dispatchEvent(event);
+        fixture.detectChanges();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(isOpen()).toBe(true);
+      });
+
+      it('only emits the chosen option on Confirm', () => {
+        document.querySelectorAll<HTMLInputElement>('.filter-dropdown-option input[type="radio"]')[2].click();
+        fixture.detectChanges();
+        expect(emitted).toEqual([]);
+
+        footerButton('[color="primary"]').click();
+        fixture.detectChanges();
+
+        expect(emitted).toEqual([['b']]);
+      });
+    });
+
     it('filters options by the search term, case-insensitively', () => {
       fixture.componentRef.setInput('searchable', true);
       fixture.componentRef.setInput('options', [
