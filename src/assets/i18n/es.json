@@ -745,7 +745,6 @@
     "resultsCount": "{{count}} eventos",
     "resultsCountMore": "{{count}}+ eventos",
     "emptyFiltered": "No hay eventos que cumplan los filtros en este periodo.",
-    "emptyInLoaded": "No hay eventos de esos tipos en lo cargado. Pulsa «Mostrar más resultados» para seguir buscando.",
     "clearFilters": "Quitar filtros",
     "footer": "Tus consultas quedan registradas.",
     "period": {

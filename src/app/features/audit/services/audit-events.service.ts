@@ -22,8 +22,9 @@ export class AuditEventsService {
   private readonly tenantService = inject(TenantService);
 
   /**
-   * One page of the query, newest first. The actor is resolved by the API (`actor_id`). Every page of a listing
-   * is asked with the same query and `order`: the cursor of the API belongs to them.
+   * One page of the query, newest first. The actor (`actor_id`) and the event types (`event_type`, comma-separated)
+   * are resolved by the API. Every page of a listing is asked with the same query and `order`: the cursor of the API
+   * belongs to them.
    */
   public list(query: AuditQuery, cursor?: string): Observable<AuditEventsPage> {
     let params = new HttpParams()
@@ -33,6 +34,9 @@ export class AuditEventsService {
       .set('limit', AUDIT_PAGE_SIZE);
     if (query.actorId) {
       params = params.set('actor_id', query.actorId);
+    }
+    if (query.eventTypes?.length) {
+      params = params.set('event_type', query.eventTypes.join(','));
     }
     if (cursor) {
       params = params.set('cursor', cursor);

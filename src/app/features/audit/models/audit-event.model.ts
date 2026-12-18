@@ -34,15 +34,17 @@ export interface AuditPeriod {
 }
 
 /**
- * What one listing asks the API: the period and the actor, which the API resolves (design EUD-331 AD-3). The cursor
- * of the API belongs to it, so every next page is asked with the very same query. The event types are filtered in
- * the browser, over the events loaded (Tech Lead, 2026-12-09).
+ * What one listing asks the API: the period, the actor and the event types, all resolved by the API (design EUD-331
+ * AD-3, PRD 1.1.0 §5: the section never filters the rows it has loaded). The cursor of the API belongs to it, so
+ * every next page is asked with the very same query.
  */
 export interface AuditQuery {
   period: AuditPeriod;
   /** Exact `actor.id`, sent as `actor_id`. */
   actorId?: string;
+  /** Event types of the catalogue, sent together in `event_type`; none means every type. */
+  eventTypes?: readonly string[];
 }
 
-/** The query filters by actor, besides the period. */
-export const hasFilters = (query: AuditQuery): boolean => !!query.actorId;
+/** The query filters by actor or by event type, besides the period. */
+export const hasFilters = (query: AuditQuery): boolean => !!query.actorId || !!query.eventTypes?.length;

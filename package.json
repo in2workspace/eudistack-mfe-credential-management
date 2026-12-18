@@ -1,6 +1,6 @@
 {
   "name": "eudistack-mfe-credential-manager",
-  "version": "3.16.1",
+  "version": "3.16.2",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

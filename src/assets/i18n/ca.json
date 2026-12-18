@@ -745,7 +745,6 @@
     "resultsCount": "{{count}} esdeveniments",
     "resultsCountMore": "{{count}}+ esdeveniments",
     "emptyFiltered": "No hi ha esdeveniments que compleixin els filtres en aquest període.",
-    "emptyInLoaded": "No hi ha esdeveniments d'aquests tipus en el que s'ha carregat. Prem «Mostra més resultats» per continuar cercant.",
     "clearFilters": "Treure els filtres",
     "footer": "Les teves consultes queden registrades.",
     "period": {
